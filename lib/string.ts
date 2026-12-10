@@ -1,6 +1,6 @@
-import { map } from "fp-ts/Array";
-import { Chain } from "fp-ts/Either";
-import { isString, toLowerCase, trim } from "fp-ts/string";
+import { map } from "fp-ts/lib/Array.js";
+import { Chain } from "fp-ts/lib/Either.js";
+import { isString, toLowerCase, trim } from "fp-ts/lib/string.js";
 import * as t from "io-ts";
 
 export const toLowerCaseIfString = (a: unknown) =>

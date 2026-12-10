@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/unbound-method  */
-import * as E from "fp-ts/Either";
-import { constUndefined, pipe } from "fp-ts/function";
+import * as E from "fp-ts/lib/Either.js";
+import { constUndefined, pipe } from "fp-ts/lib/function.js";
 import * as t from "io-ts";
 
 /**

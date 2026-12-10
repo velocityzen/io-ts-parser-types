@@ -1,7 +1,7 @@
-import * as E from "fp-ts/lib/Either";
-import { pipe } from "fp-ts/lib/function";
-import * as R from "fp-ts/lib/Record";
-import * as A from "fp-ts/lib/Array";
+import * as E from "fp-ts/lib/Either.js";
+import { pipe } from "fp-ts/lib/function.js";
+import * as R from "fp-ts/lib/Record.js";
+import * as A from "fp-ts/lib/Array.js";
 import * as t from "io-ts";
 
 import { Type, UnknownRecord, string } from "io-ts";
@@ -22,18 +22,25 @@ export function getTypeDefinition<
   >,
   P,
 >(propsSchema: S): TypeDefinition<P> {
+  const definition: TypeDefinition<P> = { schema: {}, props: {} };
   return pipe(
     propsSchema,
     R.toEntries,
-    A.reduce(
-      { schema: {}, props: {} } as TypeDefinition<P>,
-      (defs, [key, { position, codec }]) => {
-        defs.schema[key] = position;
-        defs.props[key] = codec;
-        return defs;
-      },
-    ),
+    A.reduce(definition, (defs, [key, { position, codec }]) => {
+      defs.schema[key] = position;
+      defs.props[key] = codec;
+      return defs;
+    }),
   );
+}
+
+/**
+ * What a field of a positional format encodes to: written with `String()`.
+ */
+export type FieldValue = string | number | boolean | bigint | null | undefined;
+
+export function emptyRecord(): Record<string, string> {
+  return {};
 }
 
 /**

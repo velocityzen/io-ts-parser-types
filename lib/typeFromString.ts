@@ -1,10 +1,10 @@
-import { flow, pipe } from "fp-ts/lib/function";
-import * as R from "fp-ts/lib/Record";
-import * as S from "fp-ts/lib/string";
-import * as E from "fp-ts/lib/Either";
-import * as A from "fp-ts/lib/Array";
+import { flow, pipe } from "fp-ts/lib/function.js";
+import * as R from "fp-ts/lib/Record.js";
+import * as S from "fp-ts/lib/string.js";
+import * as E from "fp-ts/lib/Either.js";
+import * as A from "fp-ts/lib/Array.js";
 import * as t from "io-ts";
-import { getTypeDefinition } from "./helpers";
+import { emptyRecord, FieldValue, getTypeDefinition } from "./helpers.js";
 
 type Position = number[];
 
@@ -61,7 +61,7 @@ function toRecordWith<P>(schema: FromStringSchema<P>) {
     pipe(
       schema,
       R.toEntries,
-      A.reduce({} as Record<string, string>, (record, [name, position]) => {
+      A.reduce(emptyRecord(), (record, [name, position]) => {
         const fieldValue = str.substring(position[0], position[1]);
         record[name] = fieldValue;
         return record;
@@ -107,7 +107,8 @@ export function codecTypeFromString<P extends PropsFromString>(
 }
 
 function toStringWith<P>(schema: FromStringSchema<P>) {
-  return (props: Record<string, string>): string =>
+  // a field codec's output can be any value: numbers are right-aligned
+  return (props: Record<string, FieldValue>): string =>
     pipe(
       schema,
       R.toEntries,

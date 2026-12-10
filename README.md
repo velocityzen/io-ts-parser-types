@@ -103,7 +103,11 @@ const schema = {
   },
 };
 const typeC = typeFromSeparatedValues("|", schema, "string to object");
-const codecTypeC = codecTypeFromSeparatedValues("|", schema, "string to object to string");
+const codecTypeC = codecTypeFromSeparatedValues(
+  "|",
+  schema,
+  "string to object to string",
+);
 
 const result = {
   prop1: 2,

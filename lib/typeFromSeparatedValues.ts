@@ -1,11 +1,11 @@
-import { flow, pipe } from "fp-ts/lib/function";
-import * as R from "fp-ts/lib/Record";
-import * as S from "fp-ts/lib/string";
-import * as E from "fp-ts/lib/Either";
-import * as RNEA from "fp-ts/lib/ReadonlyNonEmptyArray";
-import * as A from "fp-ts/lib/Array";
+import { flow, pipe } from "fp-ts/lib/function.js";
+import * as R from "fp-ts/lib/Record.js";
+import * as S from "fp-ts/lib/string.js";
+import * as E from "fp-ts/lib/Either.js";
+import * as RNEA from "fp-ts/lib/ReadonlyNonEmptyArray.js";
+import * as A from "fp-ts/lib/Array.js";
 import * as t from "io-ts";
-import { getTypeDefinition } from "./helpers";
+import { emptyRecord, FieldValue, getTypeDefinition } from "./helpers.js";
 
 export type FromSeparatedValuesSchema<P> = Record<keyof P, number>;
 
@@ -62,7 +62,7 @@ function toRecordWith<P>(schema: FromSeparatedValuesSchema<P>) {
     pipe(
       schema,
       R.toEntries,
-      A.reduce({} as Record<string, string>, (record, [name, position]) => {
+      A.reduce(emptyRecord(), (record, [name, position]) => {
         const fieldValue = arr[position];
         record[name] = fieldValue;
         return record;
@@ -119,7 +119,8 @@ export function codecTypeFromSeparatedValues<
 }
 
 function toStringWith(separator: string, schema: string[]) {
-  return (r: Record<string, undefined | string>): string =>
+  // a field codec's output can be any value: write it as a string
+  return (r: Record<string, FieldValue>): string =>
     pipe(
       schema,
       A.map((key) => String(r[key] ?? "")),

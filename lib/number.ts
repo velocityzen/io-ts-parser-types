@@ -1,6 +1,6 @@
 import Decimal from "decimal.js";
-import * as E from "fp-ts/Either";
-import { flow, pipe } from "fp-ts/function";
+import * as E from "fp-ts/lib/Either.js";
+import { flow, pipe } from "fp-ts/lib/function.js";
 import * as t from "io-ts";
 
 function getNumberAsString(c: t.Context, regexp?: RegExp) {

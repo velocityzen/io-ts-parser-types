@@ -4,7 +4,7 @@ import {
   mapToLowerCaseIfString,
   toLowerCaseIfString,
   trimIfString,
-} from "./string";
+} from "./string.js";
 
 export interface NullFromOptions {
   match: unknown[];

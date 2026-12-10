@@ -1,4 +1,4 @@
-import { Chain } from "fp-ts/Either";
+import { Chain } from "fp-ts/lib/Either.js";
 import { Type, string, failure } from "io-ts";
 
 export function typeFromRegexp<A, O>(

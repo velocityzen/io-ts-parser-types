@@ -1,7 +1,6 @@
-import { Equal, Expect } from "@type-challenges/utils";
 import { OutputOf, TypeOf } from "io-ts";
 import { BooleanFromString, NumberFromString } from "io-ts-types";
-import { describe, expect, test } from "vitest";
+import { describe, expect, expectTypeOf, test } from "vitest";
 import { codecTypeFromSeparatedValues, typeFromSeparatedValues } from "../lib";
 import { decode } from "../lib/helpers";
 
@@ -22,13 +21,14 @@ describe("typeFromSeparatedValues", () => {
       "TestCodec",
     );
 
-    type I = TypeOf<typeof codec>;
-    type O = OutputOf<typeof codec>;
-
-    type _Tests = [
-      Expect<Equal<I, { prop1: number; prop2: boolean }>>,
-      Expect<Equal<O, { prop1: string; prop2: string }>>,
-    ];
+    expectTypeOf<TypeOf<typeof codec>>().toEqualTypeOf<{
+      prop1: number;
+      prop2: boolean;
+    }>();
+    expectTypeOf<OutputOf<typeof codec>>().toEqualTypeOf<{
+      prop1: string;
+      prop2: string;
+    }>();
 
     expect(decode(codec, "true|78")).toEqual({
       prop1: 78,
@@ -81,13 +81,11 @@ describe("codecTypeFromSeparatedValues", () => {
       "TestCodec",
     );
 
-    type I = TypeOf<typeof codec>;
-    type O = OutputOf<typeof codec>;
-
-    type _Tests = [
-      Expect<Equal<I, { prop1: number; prop2: boolean }>>,
-      Expect<Equal<O, string>>,
-    ];
+    expectTypeOf<TypeOf<typeof codec>>().toEqualTypeOf<{
+      prop1: number;
+      prop2: boolean;
+    }>();
+    expectTypeOf<OutputOf<typeof codec>>().toEqualTypeOf<string>();
 
     expect(decode(codec, "true|78")).toEqual({
       prop1: 78,

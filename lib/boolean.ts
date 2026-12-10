@@ -1,7 +1,7 @@
-import * as O from "fp-ts/lib/Option";
-import * as S from "fp-ts/lib/string";
-import * as E from "fp-ts/lib/Either";
-import { pipe, constant } from "fp-ts/lib/function";
+import * as O from "fp-ts/lib/Option.js";
+import * as S from "fp-ts/lib/string.js";
+import * as E from "fp-ts/lib/Either.js";
+import { pipe, constant } from "fp-ts/lib/function.js";
 import * as t from "io-ts";
 
 export type BooleanFromOptions = {

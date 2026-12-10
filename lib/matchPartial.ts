@@ -1,9 +1,9 @@
-import { Chain } from "fp-ts/Either";
+import { Chain } from "fp-ts/lib/Either.js";
 import { Mixed, Type, appendContext, failure, success } from "io-ts";
 
-import { mergeAll } from "./helpers";
+import { mergeAll } from "./helpers.js";
 
-import { MatchPartialC } from "./types";
+import { MatchPartialC } from "./types.js";
 
 interface TypeDefinition {
   caseCodecs: Mixed[];
