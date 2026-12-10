@@ -217,20 +217,42 @@ export function codecTypeFromString<P extends PropsFromString>(
   return withSchema(codec, schema) as unknown as CodecTypeCFromString<P>;
 }
 
+function padded(value: FieldValue, width: number): string {
+  const text = String(value ?? "").slice(0, width);
+  return typeof value === "number"
+    ? text.padStart(width, " ")
+    : text.padEnd(width, " ");
+}
+
 function toStringWith(slots: readonly Slot[]) {
+  const byStart = [...slots].sort((a, b) => a.start - b.start);
+  const disjoint = byStart.every(
+    (slot, i) => i === 0 || slot.start >= byStart[i - 1].end,
+  );
+
+  if (disjoint) {
+    // no field writes over another, so the line is each field after the
+    // spaces up to its start: linear in the line
+    return (fields: Record<string, FieldValue>): string => {
+      let str = "";
+      for (const { name, start, end } of byStart) {
+        str = str.padEnd(start, " ") + padded(fields[name], end - start);
+      }
+
+      return str;
+    };
+  }
+
+  // overlapping fields: each is written over the line in name order, so
+  // the last name wins
   return (fields: Record<string, FieldValue>): string => {
     let str = "";
     for (const { name, start, end } of slots) {
-      const value = fields[name] ?? "";
-      const width = end - start;
-      const text = String(value).slice(0, width);
-      const padded =
-        typeof value === "number"
-          ? text.padStart(width, " ")
-          : text.padEnd(width, " ");
-
       str = str.padEnd(start, " ");
-      str = str.substring(0, start) + padded + str.substring(end);
+      str =
+        str.substring(0, start) +
+        padded(fields[name], end - start) +
+        str.substring(end);
     }
 
     return str;

@@ -21,6 +21,10 @@ io-ts-parser-types 3.0.0 makes the number codecs strict and exact, fixes `floatF
 - `typeFromRegexp` keeps the error path, and `g` or `y` regexps no longer break decoding.
 - `DecimalFromPercentString` decodes `"1.1%"` to exactly `0.011`.
 
+## Faster
+
+- `codecTypeFromString` encodes in time linear in the line; it was quadratic in the number of fields unless their names sorted in position order.
+
 ## Deprecated
 
 - `toLowerCaseIfString`, `mapToLowerCaseIfString` and `trimIfString`, for removal in 4.0.
