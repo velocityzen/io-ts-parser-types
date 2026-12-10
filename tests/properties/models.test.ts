@@ -11,42 +11,19 @@ import {
   TrimmedString,
   typeFromRegexp,
 } from "../../lib";
-import { property, reach, right } from "./support";
+import {
+  anything,
+  lookAlike,
+  optionValues,
+  property,
+  reach,
+  regexpFlags,
+  right,
+} from "./support";
 
 // booleanFrom and nullFrom against the README's description of them, and
 // matchPartial and typeFromRegexp against what they promise: the first case
 // that selects, and the same result for the same input whatever came before.
-
-/** Values an option or an input might hold: words, numbers, look-alikes. */
-const plainValues = ["Y", "N", "y", "yes", "TRUE", "1", "0", "", "N/A", "-"];
-const tokens = gs.oneOf<unknown>(
-  gs.sampledFrom<unknown>([
-    ...plainValues,
-    1,
-    0,
-    -0,
-    Number.NaN,
-    true,
-    false,
-    null,
-  ]),
-  gs.text({ alphabet: "YNyn01 ", maxSize: 3 }),
-);
-
-/** `value`, or a string a reader might write for it: padded, in another case. */
-const lookAlikes = (values: unknown[]) =>
-  gs.composite((tc): unknown => {
-    const value = tc.draw(gs.sampledFrom(values), "value");
-    if (typeof value !== "string") {
-      return value;
-    }
-    const cased = tc.draw(
-      gs.sampledFrom([value, value.toLowerCase(), value.toUpperCase()]),
-      "case",
-    );
-    const pad = gs.sampledFrom(["", " ", "\t", "  \n"]);
-    return `${tc.draw(pad, "before")}${cased}${tc.draw(pad, "after")}`;
-  });
 
 /** The README's reading: strings are trimmed, and lower-cased unless case sensitive. */
 const normalized = (u: unknown, caseSensitive: boolean) =>
@@ -55,6 +32,9 @@ const normalized = (u: unknown, caseSensitive: boolean) =>
       ? u.trim()
       : u.trim().toLowerCase()
     : u;
+
+/** An option as a reader might give it: absent, undefined, true or false. */
+const flags = gs.sampledFrom(["absent", undefined, true, false] as const);
 
 describe("booleanFrom", () => {
   const seen = reach<"true" | "false" | "the other value" | "rejected">();
@@ -66,31 +46,31 @@ describe("booleanFrom", () => {
         gs.sampledFrom(["both", "true only", "false only"] as const),
         "values given",
       );
-      const trueValue = tc.draw(tokens, "true");
-      const falseValue = tc.draw(tokens, "false");
-      const caseSensitive = tc.draw(gs.booleans(), "caseSensitive");
-      const strict = tc.draw(gs.booleans(), "strict");
+      const trueValue = tc.draw(optionValues, "true");
+      const falseValue = tc.draw(optionValues, "false");
+      const caseSensitive = tc.draw(flags, "caseSensitive");
+      const strict = tc.draw(flags, "strict");
       const options = {
         ...(given === "false only" ? {} : { true: trueValue }),
         ...(given === "true only" ? {} : { false: falseValue }),
-        caseSensitive,
-        strict,
+        ...(caseSensitive === "absent" ? {} : { caseSensitive }),
+        ...(strict === "absent" ? {} : { strict }),
       } as Parameters<typeof booleanFrom>[0];
       const input = tc.draw(
-        gs.oneOf(lookAlikes([trueValue, falseValue]), tokens),
+        gs.oneOf(lookAlike(trueValue), lookAlike(falseValue), anything),
         "input",
       );
 
       const codec = booleanFrom(options);
       const result = codec.decode(input);
 
-      const value = normalized(input, caseSensitive);
+      // absent or undefined: case sensitive, not strict
+      const sensitive = caseSensitive !== false;
+      const value = normalized(input, sensitive);
       const isTrue =
-        given !== "false only" &&
-        value === normalized(trueValue, caseSensitive);
+        given !== "false only" && value === normalized(trueValue, sensitive);
       const isFalse =
-        given !== "true only" &&
-        value === normalized(falseValue, caseSensitive);
+        given !== "true only" && value === normalized(falseValue, sensitive);
 
       if (isTrue) {
         seen(tc, "true");
@@ -98,7 +78,7 @@ describe("booleanFrom", () => {
       } else if (isFalse) {
         seen(tc, "false");
         expect(right(result)).toBe(false);
-      } else if (given === "both" || strict) {
+      } else if (given === "both" || strict === true) {
         seen(tc, "rejected");
         expect(isRight(result)).toBe(false);
       } else {
@@ -120,23 +100,23 @@ describe("nullFrom", () => {
   test(
     "decodes undefined, null and every value equal to a match after normalizing, to null",
     property((tc) => {
-      const match = tc.draw(gs.arrays(tokens, { maxSize: 4 }), "match");
-      const caseSensitive = tc.draw(gs.booleans(), "caseSensitive");
+      const match = tc.draw(gs.arrays(anything, { maxSize: 4 }), "match");
+      const caseSensitive = tc.draw(flags, "caseSensitive");
       const input = tc.draw(
-        gs.oneOf(
-          lookAlikes(match.length > 0 ? match : [""]),
-          tokens,
-          gs.just(undefined),
-        ),
+        gs.oneOf(gs.just(undefined), anything, ...match.map(lookAlike)),
         "input",
       );
 
-      const result = nullFrom({ match, caseSensitive }).decode(input);
+      const result = nullFrom({
+        match,
+        ...(caseSensitive === "absent" ? {} : { caseSensitive }),
+      }).decode(input);
 
-      const value = normalized(input, caseSensitive);
+      const sensitive = caseSensitive !== false;
+      const value = normalized(input, sensitive);
       // SameValueZero, as Array.prototype.includes compares: NaN matches NaN
       const matched = match
-        .map((m) => normalized(m, caseSensitive))
+        .map((m) => normalized(m, sensitive))
         .includes(value);
 
       if (input === undefined || input === null) {
@@ -158,26 +138,68 @@ describe("nullFrom", () => {
 });
 
 describe("matchPartial", () => {
-  const kinds = ["A", "B", "C"] as const;
-  const seen = reach<"first case" | "later case" | "no case" | "round trip">();
+  const seen = reach<
+    "first case" | "later case" | "no case" | "no cases" | "round trip"
+  >();
 
   test(
     "decodes with the first case whose selector accepts, and decodes what it encodes",
     property((tc) => {
-      const selectors = tc.draw(
-        gs.arrays(
-          gs.subsequences([...kinds]).filter((s) => s.length > 0),
-          {
-            minSize: 1,
-            maxSize: 4,
-          },
-        ),
-        "selectors",
+      const width = tc.draw(
+        gs.integers({ minValue: 1, maxValue: 3 }),
+        "kind width",
       );
-      const width = tc.draw(gs.integers({ minValue: 1, maxValue: 6 }), "width");
+      // kinds as the line holds them: `width` UTF-16 units
+      const kinds = tc.draw(
+        gs.arrays(
+          gs
+            .text({ minSize: 1, maxSize: width })
+            .map((k) => k.slice(0, width).padEnd(width, " ")),
+          { minSize: 1, maxSize: 5, unique: true },
+        ),
+        "kinds",
+      );
+      const line = tc.draw(
+        gs.oneOf(
+          gs
+            .tuples(gs.sampledFrom(kinds), gs.text({ maxSize: 30 }))
+            .map(([kind, body]) => `${kind}${body}`),
+          gs.text(),
+        ),
+        "line",
+      );
+      const kind = line.substring(0, width);
+
+      // in half the cases the first selector skips the line's kind, so that
+      // a later case can select it: chance alone rarely builds that
+      const others = kinds.filter((k) => k !== kind);
+      const skip =
+        others.length > 0 &&
+        tc.draw(gs.booleans(), "first selector skips the line's kind");
+      const selectors = [
+        ...(skip
+          ? [
+              tc.draw(
+                gs.subsequences(others, { minSize: 1, maxSize: 2 }),
+                "first selector",
+              ),
+            ]
+          : []),
+        ...tc.draw(
+          gs.arrays(gs.subsequences(kinds, { minSize: 1, maxSize: 2 }), {
+            maxSize: 4,
+          }),
+          "selectors",
+        ),
+      ];
+      if (selectors.length === 0) seen(tc, "no cases");
+      const bodyWidth = tc.draw(
+        gs.integers({ minValue: 0, maxValue: 20 }),
+        "body width",
+      );
       const codec = matchPartial(
         codecTypeFromString(
-          { kind: { position: [0, 1], codec: t.string } },
+          { kind: { position: [0, width], codec: t.string } },
           "Kind",
         ),
         selectors.map((selected, index) => [
@@ -187,7 +209,7 @@ describe("matchPartial", () => {
           codecTypeFromString(
             {
               [`case${String(index)}`]: {
-                position: [1, 1 + width],
+                position: [width, width + bodyWidth],
                 codec: TrimmedString,
               },
             },
@@ -195,17 +217,8 @@ describe("matchPartial", () => {
           ),
         ]) as [t.Mixed, t.Mixed][],
       );
-      const kind = tc.draw(gs.sampledFrom(["A", "B", "C", "D"]), "kind");
-      const body = tc.draw(
-        gs.text({ alphabet: "xyz019 ", maxSize: 8 }),
-        "body",
-      );
-      const line = `${kind}${body}`;
-
       const result = codec.decode(line);
-      const index = selectors.findIndex((selected) =>
-        (selected as string[]).includes(kind),
-      );
+      const index = selectors.findIndex((selected) => selected.includes(kind));
 
       if (index === -1) {
         seen(tc, "no case");
@@ -217,7 +230,9 @@ describe("matchPartial", () => {
       const decoded: unknown = right(result);
       expect(decoded).toStrictEqual({
         kind,
-        [`case${String(index)}`]: body.slice(0, width).trim(),
+        [`case${String(index)}`]: line
+          .substring(width, width + bodyWidth)
+          .trim(),
       });
       expect(codec.is(decoded)).toBe(true);
 
@@ -228,44 +243,67 @@ describe("matchPartial", () => {
   );
 
   test("matchPartial reached the first case, a later case and none", () => {
-    seen.expect("first case", "later case", "no case", "round trip");
+    seen.expect(
+      "first case",
+      "later case",
+      "no case",
+      "no cases",
+      "round trip",
+    );
   });
 });
 
 describe("typeFromRegexp", () => {
-  const flagSets = gs
-    .subsequences(["g", "y", "i", "m", "s", "d"])
-    .map((flags) => flags.join(""));
+  const patterns = [
+    String.raw`(?<a>\d+)-(?<b>[a-z]*)`,
+    String.raw`^(?<a>\d+)-(?<b>[a-z]*)$`,
+    String.raw`(?<a>\d+)?:(?<b>.*)`,
+    "(?<a>.)(?<b>.)",
+    "(?<a>[^,]*),(?<b>[^,]*)",
+  ];
   const inputs = gs.oneOf(
-    gs.text({ alphabet: "0129-abcXY \n", maxSize: 12 }),
-    gs.sampledFrom(["12-ab", "x12-ab", "12-", "-ab", "1-a\n2-b"]),
+    gs.text(),
+    gs.text({ alphabet: "0129-:,abcXY \n", maxSize: 16 }),
+    gs.sampledFrom(["12-ab", "x12-ab", "12-", "-ab", "1-a\n2-b", ":", "a,b"]),
   );
+  const codec = t.type({
+    a: t.union([t.string, t.undefined]),
+    b: t.union([t.string, t.undefined]),
+  });
   const seen = reach<"matched" | "failed">();
 
   test(
     "decodes each input as a fresh codec would, whatever it decoded before, with any flags",
     property((tc) => {
-      const flags = tc.draw(flagSets, "flags");
-      const source = String.raw`(?<a>\d+)-(?<b>[a-z]*)`;
-      const build = () =>
-        typeFromRegexp(
-          new RegExp(source, flags),
-          t.type({ a: t.string, b: t.string }),
-        );
+      const source = tc.draw(gs.sampledFrom(patterns), "pattern");
+      const flags = tc.draw(regexpFlags, "flags");
+      const build = () => typeFromRegexp(new RegExp(source, flags), codec);
       const shared = build();
       const sequence = tc.draw(
-        gs.arrays(inputs, { minSize: 1, maxSize: 6 }),
+        gs.arrays(inputs, { minSize: 1, maxSize: 8 }),
         "inputs",
       );
 
       for (const input of sequence) {
         const result = shared.decode(input);
-        const fresh = build().decode(input);
+        // the documented reading: matched once, ignoring g and y
+        const match = new RegExp(source, flags.replace(/[gy]/g, "")).exec(
+          input,
+        );
         seen(tc, isRight(result) ? "matched" : "failed");
         // a failure's context holds the codec itself, so compare reports
         expect(PathReporter.report(result)).toStrictEqual(
-          PathReporter.report(fresh),
+          PathReporter.report(build().decode(input)),
         );
+        if (match === null) {
+          expect(isRight(result)).toBe(false);
+        } else {
+          // match.groups has no prototype
+          expect({ ...(right(result) as object) }).toStrictEqual({
+            a: match.groups?.a,
+            b: match.groups?.b,
+          });
+        }
       }
     }),
   );
