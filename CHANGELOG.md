@@ -28,6 +28,7 @@ This release has breaking changes, listed first. The [upgrade guide](https://git
 - A native ES module build.
 - An API reference, generated into `docs/` by `npm run docs` with [fp-ts-docs](https://github.com/velocityzen/fp-ts-docs). Every export is documented, and its examples are type-checked and run in CI.
 - The README covers every export, and its examples are type-checked and run by the tests.
+- `npm run bench`, a benchmark of decode, encode and `is` for every codec, and `npm run bench:scaling`, which checks that time grows no faster than the input.
 
 ### Deprecated
 
