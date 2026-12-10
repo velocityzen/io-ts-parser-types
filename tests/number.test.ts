@@ -8,6 +8,7 @@ import {
   integerFrom,
   decimalFrom,
   decodeEncodeOrUndefined,
+  Decimal,
 } from "../lib";
 
 describe("number", () => {
@@ -227,6 +228,77 @@ describe("number", () => {
     expect(DecimalFromPercentString.encode(0)).toEqual(0);
     expect(DecimalFromPercentString.encode(0.1)).toEqual(0.1);
     expect(DecimalFromPercentString.encode(1)).toEqual(1);
+  });
+
+  test("decimalFrom reads plain decimal notation only", () => {
+    const Money = decimalFrom({ decimals: 2 });
+    for (const input of [
+      "NaN",
+      "Infinity",
+      "-Infinity",
+      "0x1F",
+      "0b11",
+      "0o7",
+      "1.5e1",
+      "1e5",
+      "1,5",
+      "12abc",
+      "",
+    ]) {
+      expect(decodeEncodeOrUndefined(Money, input), input).toBeUndefined();
+    }
+
+    expect(decodeEncodeOrUndefined(Money, " 1,234.5 ")).toBe("1234.5");
+    expect(decodeEncodeOrUndefined(Money, "-.5")).toBe("-0.5");
+    expect(decodeEncodeOrUndefined(Money, "+7.")).toBe("7");
+    expect(PathReporter.report(Money.decode("1.234"))).toEqual([
+      "expected at most 2 decimal places, got 3",
+    ]);
+    expect(PathReporter.report(Money.decode("0x1F"))).toEqual([
+      "cannot parse to a decimal",
+    ]);
+  });
+
+  test("decimalFrom encodes every digit, in plain notation", () => {
+    const Money = decimalFrom({ decimals: 2 });
+    expect(decodeEncodeOrUndefined(Money, "12345678901234567890.12")).toBe(
+      "12345678901234567890.12",
+    );
+    expect(decodeEncodeOrUndefined(Money, "123456789012345678901")).toBe(
+      "123456789012345678901",
+    );
+
+    const Satoshi = decimalFrom({ decimals: 8 });
+    expect(decodeEncodeOrUndefined(Satoshi, "0.00000001")).toBe("0.00000001");
+
+    // precision configures arithmetic, not what decode keeps
+    const Short = decimalFrom({ decimals: 4, precision: 3 });
+    expect(decodeEncodeOrUndefined(Short, "1234.5678")).toBe("1234.5678");
+  });
+
+  test("decimalFrom is checks the decimal places and finiteness", () => {
+    const Money = decimalFrom({ decimals: 2 });
+    expect(Money.is(new Decimal("1.23"))).toBe(true);
+    expect(Money.is(new Decimal("1.234"))).toBe(false);
+    expect(Money.is(new Decimal(Number.NaN))).toBe(false);
+    expect(Money.is(new Decimal(Number.POSITIVE_INFINITY))).toBe(false);
+    expect(Money.is(1.23)).toBe(false);
+    expect(Money.is("1.23")).toBe(false);
+
+    // a value decoded by another codec, from another decimal.js clone
+    const other = decimalFrom({ decimals: 2, precision: 5 }).decode("9.99");
+    expect(other._tag === "Right" && Money.is(other.right)).toBe(true);
+  });
+
+  test("decimalFrom refuses decimals that aren't a non-negative integer", () => {
+    for (const decimals of [-1, 1.5, Number.NaN, Number.POSITIVE_INFINITY]) {
+      expect(() => decimalFrom({ decimals }), String(decimals)).toThrow(
+        TypeError,
+      );
+    }
+    expect(decodeEncodeOrUndefined(decimalFrom({ decimals: 0 }), "12")).toBe(
+      "12",
+    );
   });
 
   test("decimalFrom", () => {

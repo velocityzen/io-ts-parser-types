@@ -1,6 +1,6 @@
 import Decimal from "decimal.js";
 import * as E from "fp-ts/lib/Either.js";
-import { flow, pipe } from "fp-ts/lib/function.js";
+import { pipe } from "fp-ts/lib/function.js";
 import * as t from "io-ts";
 import { captureGroupCount, statelessRegExp } from "./helpers.js";
 
@@ -144,40 +144,51 @@ export interface DecimalFromOptions extends Decimal.Config, NumberFromOptions {
  *  for more info http://mikemcl.github.io/decimal.js/#constructor-properties
  **/
 export function decimalFrom(options: DecimalFromOptions) {
+  const { decimals } = options;
+  if (!Number.isSafeInteger(decimals) || decimals < 0) {
+    throw new TypeError(
+      `decimalFrom: decimals must be a non-negative integer, got ${String(decimals)}`,
+    );
+  }
+
   const D = Decimal.clone(options);
   const regexp = options.regexp && statelessRegExp(options.regexp);
 
-  const toDecimal = E.tryCatchK((n: Decimal.Value) => {
-    const decimal = new D(n);
-    const decimals = decimal.decimalPlaces();
-    if (decimals > options.decimals) {
-      throw new Error(
-        `Expected less than ${options.decimals} decimals but received ${decimals}`,
-      );
-    }
-
-    return decimal;
-  }, E.toError);
-
-  function is(n: unknown): n is Decimal {
-    return n instanceof D;
+  // any copy or clone of decimal.js, finite, within the decimal places
+  function is(u: unknown): u is Decimal {
+    return (
+      Decimal.isDecimal(u) && u.isFinite() && u.decimalPlaces() <= decimals
+    );
   }
 
   return new t.Type<Decimal, string, unknown>(
     options.name ?? "DecimalFromString",
     is,
-    (u, c) =>
-      pipe(
-        readNumberText(u, c, regexp),
-        E.map(withoutCommas),
-        E.flatMap(
-          flow(
-            toDecimal,
-            E.match((e) => t.failure<Decimal>(u, c, e.message), t.success),
-          ),
-        ),
-      ),
-    (n) => n.toSignificantDigits().valueOf(),
+    (u, c) => {
+      const text = readNumberText(u, c, regexp);
+      if (E.isLeft(text)) {
+        return text;
+      }
+
+      // plain notation only: decimal.js would also read NaN, Infinity,
+      // exponents and hexadecimal, binary or octal literals
+      if (!DECIMAL.test(text.right)) {
+        return t.failure(u, c, "cannot parse to a decimal");
+      }
+
+      const decimal = new D(withoutCommas(text.right));
+      const places = decimal.decimalPlaces();
+      return places <= decimals
+        ? t.success(decimal)
+        : t.failure(
+            u,
+            c,
+            `expected at most ${decimals} decimal places, got ${places}`,
+          );
+    },
+    // every digit, in plain notation: toSignificantDigits() rounded to the
+    // precision (20 by default) and valueOf() wrote exponents
+    (decimal) => decimal.toFixed(),
   );
 }
 
