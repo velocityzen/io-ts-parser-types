@@ -1,3 +1,5 @@
+import * as t from "io-ts";
+import { PathReporter } from "io-ts/lib/PathReporter.js";
 import { describe, test, expect } from "vitest";
 import {
   decodeOrUndefined as decode,
@@ -35,6 +37,28 @@ describe("number", () => {
     expect(decode(FloatFromString, "1")).toEqual(1);
     expect(decode(FloatFromString, " 1.1 ")).toEqual(1.1);
     expect(decode(FloatFromString, " 1,000.1 ")).toEqual(1000.1);
+  });
+
+  test("floatFrom is accepts the floats it decodes", () => {
+    const FloatFromString = floatFrom();
+    const decoded = decode(FloatFromString, "1.5");
+    expect(decoded).toEqual(1.5);
+    expect(FloatFromString.is(decoded)).toBe(true);
+    expect(FloatFromString.is(1)).toBe(true);
+    expect(FloatFromString.is(-0.25)).toBe(true);
+    expect(FloatFromString.is(Number.NaN)).toBe(false);
+    expect(FloatFromString.is(Number.POSITIVE_INFINITY)).toBe(false);
+    expect(FloatFromString.is("1.5")).toBe(false);
+
+    // io-ts picks a union member's encoder by `is`
+    const union = t.union([FloatFromString, t.string]);
+    expect(union.is(1.5)).toBe(true);
+  });
+
+  test("floatFrom failure says number, not integer", () => {
+    expect(PathReporter.report(floatFrom().decode("abc"))).toEqual([
+      "cannot parse to a number",
+    ]);
   });
 
   test("floatFrom regexp", () => {

@@ -28,6 +28,10 @@ function getNumberAsString(c: t.Context, regexp?: RegExp) {
   };
 }
 
+function isFiniteNumber(u: unknown): u is number {
+  return typeof u === "number" && Number.isFinite(u);
+}
+
 export interface NumberFromOptions {
   regexp?: RegExp;
   name?: string;
@@ -71,7 +75,7 @@ export function integerFrom(options?: NumberFromOptions) {
 export function floatFrom(options?: NumberFromOptions) {
   return new t.Type<number, number, unknown>(
     options?.name ?? "FloatFromString",
-    t.Int.is,
+    isFiniteNumber,
     (u, c) =>
       pipe(
         t.string.validate(u, c),
@@ -79,7 +83,7 @@ export function floatFrom(options?: NumberFromOptions) {
         E.flatMap((str) => {
           const n = parseFloat(str);
           return Number.isNaN(n)
-            ? t.failure(u, c, "cannot parse to an integer")
+            ? t.failure(u, c, "cannot parse to a number")
             : t.success(n);
         }),
       ),
