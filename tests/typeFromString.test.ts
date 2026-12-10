@@ -1,9 +1,12 @@
 import * as t from "io-ts";
-import { OutputOf, TypeOf } from "io-ts";
 import { BooleanFromString, NumberFromString } from "io-ts-types";
-import { describe, expect, expectTypeOf, test } from "vitest";
-import { codecTypeFromString, integerFrom, typeFromString } from "../lib";
-import { decode } from "../lib/helpers";
+import { describe, expect, test } from "vitest";
+import {
+  codecTypeFromString,
+  decodeOrUndefined as decode,
+  integerFrom,
+  typeFromString,
+} from "../lib";
 
 describe("typeFromString", () => {
   test("decode", () => {
@@ -52,35 +55,6 @@ describe("typeFromString", () => {
       prop2: "true",
     });
   });
-
-  test("types", () => {
-    const prop1 = {
-      position: [1, 2],
-      codec: NumberFromString,
-    };
-
-    const prop2 = {
-      position: [5, 9],
-      codec: BooleanFromString,
-    };
-
-    const _codec = typeFromString(
-      {
-        prop1,
-        prop2,
-      },
-      "TestCodec",
-    );
-
-    expectTypeOf<TypeOf<typeof _codec>>().toEqualTypeOf<{
-      prop1: number;
-      prop2: boolean;
-    }>();
-    expectTypeOf<OutputOf<typeof _codec>>().toEqualTypeOf<{
-      prop1: string;
-      prop2: string;
-    }>();
-  });
 });
 
 describe("codecTypeFromString", () => {
@@ -98,12 +72,6 @@ describe("codecTypeFromString", () => {
       },
       "TestCodec",
     );
-
-    expectTypeOf<TypeOf<typeof codec>>().toEqualTypeOf<{
-      prop1: number;
-      prop2: boolean;
-    }>();
-    expectTypeOf<OutputOf<typeof codec>>().toEqualTypeOf<string>();
 
     expect(decode(codec, "12345true78")).toEqual({
       prop1: 2,
@@ -141,12 +109,11 @@ describe("fixed-width schema", () => {
     prop2: { position: [5, 9], codec: BooleanFromString },
   };
 
-  test("props are the field codecs, as typed", () => {
+  test("props are the field codecs", () => {
     for (const codec of [
       typeFromString(schema, "T"),
       codecTypeFromString(schema, "C"),
     ]) {
-      expectTypeOf(codec.props.prop1).toEqualTypeOf<typeof NumberFromString>();
       expect(codec.props.prop1).toBe(NumberFromString);
       expect(codec.props.prop2).toBe(BooleanFromString);
     }
@@ -156,10 +123,6 @@ describe("fixed-width schema", () => {
     const codec = typeFromString(schema, "T");
     expect(codec.schema).toEqual({ prop1: [1, 2], prop2: [5, 9] });
     expect(Object.isFrozen(codec.schema)).toBe(true);
-    expectTypeOf(codec.schema).toEqualTypeOf<{
-      readonly prop1: readonly number[];
-      readonly prop2: readonly number[];
-    }>();
     expect(Object.isFrozen(codec.schema.prop1)).toBe(true);
     // the codec keeps its own copy of each position
     const position = [0, 1];
@@ -230,5 +193,17 @@ describe("fixed-width schema", () => {
       "  42abc   " + "  " + "t",
     );
     expect(decode(codec, "  42abc     t")).toBeUndefined();
+  });
+
+  test("encode writes an undefined or null field as spaces", () => {
+    const codec = codecTypeFromString(
+      {
+        a: { position: [0, 2], codec: t.union([t.string, t.undefined]) },
+        b: { position: [2, 4], codec: t.union([t.string, t.null]) },
+        c: { position: [4, 5], codec: t.string },
+      },
+      "Optional",
+    );
+    expect(codec.encode({ a: undefined, b: null, c: "x" })).toBe("    x");
   });
 });

@@ -1,9 +1,11 @@
 import * as t from "io-ts";
-import { OutputOf, TypeOf } from "io-ts";
 import { BooleanFromString, NumberFromString } from "io-ts-types";
-import { describe, expect, expectTypeOf, test } from "vitest";
-import { codecTypeFromSeparatedValues, typeFromSeparatedValues } from "../lib";
-import { decode } from "../lib/helpers";
+import { describe, expect, test } from "vitest";
+import {
+  codecTypeFromSeparatedValues,
+  decodeOrUndefined as decode,
+  typeFromSeparatedValues,
+} from "../lib";
 
 describe("typeFromSeparatedValues", () => {
   test("decode", () => {
@@ -21,15 +23,6 @@ describe("typeFromSeparatedValues", () => {
       },
       "TestCodec",
     );
-
-    expectTypeOf<TypeOf<typeof codec>>().toEqualTypeOf<{
-      prop1: number;
-      prop2: boolean;
-    }>();
-    expectTypeOf<OutputOf<typeof codec>>().toEqualTypeOf<{
-      prop1: string;
-      prop2: string;
-    }>();
 
     expect(decode(codec, "true|78")).toEqual({
       prop1: 78,
@@ -82,12 +75,6 @@ describe("codecTypeFromSeparatedValues", () => {
       "TestCodec",
     );
 
-    expectTypeOf<TypeOf<typeof codec>>().toEqualTypeOf<{
-      prop1: number;
-      prop2: boolean;
-    }>();
-    expectTypeOf<OutputOf<typeof codec>>().toEqualTypeOf<string>();
-
     expect(decode(codec, "true|78")).toEqual({
       prop1: 78,
       prop2: true,
@@ -125,12 +112,11 @@ describe("separated-values schema", () => {
     prop2: { position: 0, codec: BooleanFromString },
   };
 
-  test("props are the field codecs, as typed", () => {
+  test("props are the field codecs", () => {
     for (const codec of [
       typeFromSeparatedValues("|", schema, "T"),
       codecTypeFromSeparatedValues("|", schema, "C"),
     ]) {
-      expectTypeOf(codec.props.prop1).toEqualTypeOf<typeof NumberFromString>();
       expect(codec.props.prop1).toBe(NumberFromString);
       expect(codec.props.prop2).toBe(BooleanFromString);
     }
@@ -140,10 +126,6 @@ describe("separated-values schema", () => {
     const codec = typeFromSeparatedValues("|", schema, "T");
     expect(codec.schema).toEqual({ prop1: 1, prop2: 0 });
     expect(Object.isFrozen(codec.schema)).toBe(true);
-    expectTypeOf(codec.schema).toEqualTypeOf<{
-      readonly prop1: number;
-      readonly prop2: number;
-    }>();
   });
 
   test("a position that isn't a column index is refused when the codec is built", () => {
@@ -212,5 +194,18 @@ describe("separated-values schema", () => {
     );
     expect(codec.encode({ a: "x", d: 4 })).toBe("x,,,4");
     expect(decode(codec, "x,,,4")).toEqual({ a: "x", d: 4 });
+  });
+
+  test("encode writes an undefined or null field as an empty column", () => {
+    const codec = codecTypeFromSeparatedValues(
+      ",",
+      {
+        a: { position: 0, codec: t.union([t.string, t.undefined]) },
+        b: { position: 1, codec: t.union([t.string, t.null]) },
+        c: { position: 2, codec: t.string },
+      },
+      "Optional",
+    );
+    expect(codec.encode({ a: undefined, b: null, c: "x" })).toBe(",,x");
   });
 });

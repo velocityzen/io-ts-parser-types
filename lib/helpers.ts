@@ -1,7 +1,6 @@
-import * as E from "fp-ts/lib/Either.js";
 import * as t from "io-ts";
 
-import { Type, UnknownRecord, string } from "io-ts";
+import { UnknownRecord, string } from "io-ts";
 
 /** A field of a positional schema: where it is, and how to read it. */
 export interface FieldSchema<Position> {
@@ -56,15 +55,6 @@ export type FieldValue = string | number | boolean | bigint | null | undefined;
 /**
  * returns value if succeed and undefined otherwise
  **/
-export function decode<I, O>(codec: Type<I, O>, value: unknown): undefined | I {
-  const v = codec.decode(value);
-  if (E.isLeft(v)) {
-    return undefined;
-  }
-
-  return v.right;
-}
-
 function mergeStrings(first: string, second: string): string {
   return Array.from(second)
     .reduce((res, letter, index) => {
@@ -115,6 +105,8 @@ export function statelessRegExp(regexp: RegExp): RegExp {
 
 /** How many capturing groups `regexp` has. */
 export function captureGroupCount(regexp: RegExp): number {
-  // an empty alternative matches "", and the match has a slot for each group
-  return (new RegExp(`${regexp.source}|`).exec("")?.length ?? 1) - 1;
+  // an empty alternative always matches "", with a slot for each group
+  const match = new RegExp(`${regexp.source}|`, regexp.flags).exec("");
+  // eslint-disable-next-line @typescript-eslint/no-non-null-assertion -- the empty alternative always matches
+  return match!.length - 1;
 }

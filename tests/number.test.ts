@@ -9,6 +9,7 @@ import {
   decimalFrom,
   decodeEncodeOrUndefined,
   Decimal,
+  ZeroFromNull,
 } from "../lib";
 
 describe("number", () => {
@@ -313,5 +314,31 @@ describe("number", () => {
     expect(decodeEncodeOrUndefined(Money, "12345678.12")).toEqual(
       "12345678.12",
     );
+  });
+
+  test("ZeroFromNull reads null as 0 and nothing else", () => {
+    expect(decode(ZeroFromNull, null)).toBe(0);
+    expect(decode(ZeroFromNull, undefined)).toBeUndefined();
+    expect(decode(ZeroFromNull, 0)).toBeUndefined();
+    expect(decode(ZeroFromNull, "")).toBeUndefined();
+    expect(ZeroFromNull.is(0)).toBe(true);
+    expect(ZeroFromNull.is(null)).toBe(false);
+    expect(ZeroFromNull.encode(0)).toBe(0);
+  });
+
+  test("decimalFrom reads the first group of a regexp", () => {
+    const codec = decimalFrom({ decimals: 2, regexp: /\$\s*(\S+)/g });
+    expect(decode(codec, "total: $ 1,234.50")?.toFixed()).toBe("1234.5");
+    expect(decode(codec, "total: $ 1,234.50")?.toFixed()).toBe("1234.5");
+    expect(PathReporter.report(codec.decode("total: 12"))).toEqual([
+      "regular expression did not find a match",
+    ]);
+  });
+
+  test("DecimalFromPercentString fails when the number overflows", () => {
+    const huge = `${"9".repeat(400)}%`;
+    expect(PathReporter.report(DecimalFromPercentString.decode(huge))).toEqual([
+      `cannot parse ${huge} to a finite number`,
+    ]);
   });
 });

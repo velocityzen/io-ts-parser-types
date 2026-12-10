@@ -34,8 +34,9 @@ export function typeFromRegexp<A, O>(
         return t.failure(u, c, "does not match the regular expression");
       }
 
-      // validate, not decode, so that errors keep the path to this codec
-      return codec.validate(match.groups ?? {}, c);
+      // the check above makes groups an object; validate, not decode, so
+      // that errors keep the path to this codec
+      return codec.validate(match.groups, c);
     },
     codec.encode,
   );

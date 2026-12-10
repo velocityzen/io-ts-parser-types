@@ -3,8 +3,7 @@ import * as t from "io-ts";
 import { PathReporter } from "io-ts/lib/PathReporter.js";
 import { NumberFromString, BooleanFromString } from "io-ts-types";
 
-import { decode } from "../lib/helpers";
-import { typeFromRegexp } from "../lib";
+import { decodeOrUndefined as decode, typeFromRegexp } from "../lib";
 
 describe("typeFromRegexp", () => {
   const rx = /p(?<prop>\d+)\/v(?<value>.+)/i;
@@ -59,8 +58,14 @@ describe("typeFromRegexp", () => {
         new RegExp(rx.source, flags),
         t.type({ prop: NumberFromString }),
       );
-      expect(decode(codec, "p12/vx"), flags).toEqual({ prop: 12, value: "x" });
-      expect(decode(codec, "p12/vx"), flags).toEqual({ prop: 12, value: "x" });
+      expect(decode(codec, "p12/vx"), flags).toEqual({
+        prop: 12,
+        value: "x",
+      });
+      expect(decode(codec, "p12/vx"), flags).toEqual({
+        prop: 12,
+        value: "x",
+      });
     }
   });
 

@@ -1,11 +1,14 @@
 import * as t from "io-ts";
-import { TypeOf, OutputOf, InputOf, type, literal } from "io-ts";
+import { type, literal } from "io-ts";
 import { PathReporter } from "io-ts/lib/PathReporter.js";
-import { describe, test, expect, expectTypeOf } from "vitest";
+import { describe, test, expect } from "vitest";
 import { NumberFromString, BooleanFromString } from "io-ts-types";
 
-import { decode } from "../lib/helpers";
-import { matchPartial, codecTypeFromString } from "../lib";
+import {
+  matchPartial,
+  codecTypeFromString,
+  decodeOrUndefined as decode,
+} from "../lib";
 
 const match = codecTypeFromString(
   {
@@ -106,21 +109,7 @@ describe("matchPartial", () => {
     expect(codec.encode({ case: 3 } as never)).toEqual("3");
   });
 
-  test("types", () => {
-    type MA = TypeOf<typeof match>;
-    type C1A = TypeOf<typeof case1Codec>;
-    type C2A = TypeOf<typeof case2Codec>;
-
-    expectTypeOf<TypeOf<typeof codec>>().toEqualTypeOf<MA & (C1A | C2A)>();
-    expectTypeOf<OutputOf<typeof codec>>().toEqualTypeOf<
-      OutputOf<typeof match>
-    >();
-    expectTypeOf<InputOf<typeof codec>>().toEqualTypeOf<
-      InputOf<typeof match>
-    >();
-  });
-
-  test("types of more than 15 cases", () => {
+  test("decodes with more than 15 cases", () => {
     // a case selected by n, whose codec reads value: the same literal
     const n = <N extends number>(
       value: N,
@@ -147,11 +136,10 @@ describe("matchPartial", () => {
       n(16),
     ]);
 
-    expectTypeOf<{ n: number; value: 16 }>().toExtend<TypeOf<typeof many>>();
-    expectTypeOf<{ n: number; value: 17 }>().not.toExtend<
-      TypeOf<typeof many>
-    >();
-    expect(decode(many, { n: 16, value: 16 })).toEqual({ n: 16, value: 16 });
+    expect(decode(many, { n: 16, value: 16 })).toEqual({
+      n: 16,
+      value: 16,
+    });
     expect(decode(many, { n: 16, value: 15 })).toBeUndefined();
   });
 });

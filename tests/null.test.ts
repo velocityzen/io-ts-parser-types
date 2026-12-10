@@ -17,7 +17,7 @@ describe("nullFrom", () => {
     expect(decode(codec, "null")).toEqual(undefined);
   });
 
-  test("case inensitive", () => {
+  test("case insensitive", () => {
     const codec = nullFrom({ match: ["null"], caseSensitive: false });
 
     expect(decode(codec, "null")).toEqual(null);
