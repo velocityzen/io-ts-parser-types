@@ -91,3 +91,20 @@ export function mergeAll<A, B>(first: A, second: B): B | (A & B) {
     ...second,
   };
 }
+
+/**
+ * `regexp` without the `g` and `y` flags, which make `exec` and `match`
+ * read and write `lastIndex`, so the same input would match differently
+ * from one call to the next.
+ */
+export function statelessRegExp(regexp: RegExp): RegExp {
+  return regexp.global || regexp.sticky
+    ? new RegExp(regexp.source, regexp.flags.replace(/[gy]/g, ""))
+    : regexp;
+}
+
+/** How many capturing groups `regexp` has. */
+export function captureGroupCount(regexp: RegExp): number {
+  // an empty alternative matches "", and the match has a slot for each group
+  return (new RegExp(`${regexp.source}|`).exec("")?.length ?? 1) - 1;
+}

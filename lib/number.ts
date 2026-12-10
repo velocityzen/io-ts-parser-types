@@ -2,30 +2,57 @@ import Decimal from "decimal.js";
 import * as E from "fp-ts/lib/Either.js";
 import { flow, pipe } from "fp-ts/lib/function.js";
 import * as t from "io-ts";
+import { captureGroupCount, statelessRegExp } from "./helpers.js";
 
-function getNumberAsString(c: t.Context, regexp?: RegExp) {
-  return (str: string): t.Validation<string> => {
-    const strTrimmed = str.trim();
+// Digits, plain or grouped in threes by commas: 1234 or 1,234.
+const DIGITS = String.raw`(?:\d{1,3}(?:,\d{3})+|\d+)`;
+const INTEGER = new RegExp(String.raw`^[+-]?${DIGITS}$`);
+// A fraction may follow the digits or stand alone: 1.5, 1. and .5
+const DECIMAL = new RegExp(String.raw`^[+-]?(?:${DIGITS}(?:\.\d*)?|\.\d+)$`);
+const FLOAT = new RegExp(
+  String.raw`^[+-]?(?:${DIGITS}(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$`,
+);
 
-    if (regexp) {
-      const match = strTrimmed.match(regexp);
-      if (!match) {
-        return t.failure(str, c, "regular expression did not find a match");
-      }
+function withoutCommas(text: string): string {
+  return text.includes(",") ? text.replaceAll(",", "") : text;
+}
 
-      if (typeof match[1] === "undefined") {
-        return t.failure(
-          str,
-          c,
-          "no capturing group present in the regular expression",
-        );
-      }
+/**
+ * The text of a number in `u`: the trimmed string, or the trimmed first
+ * capturing group of `regexp`. Failures carry `u`.
+ */
+function readNumberText(
+  u: unknown,
+  c: t.Context,
+  regexp: RegExp | undefined,
+): t.Validation<string> {
+  if (typeof u !== "string") {
+    return t.failure(u, c);
+  }
 
-      return t.success(match[1].replaceAll(",", ""));
-    }
+  const trimmed = u.trim();
+  if (regexp === undefined) {
+    return t.success(trimmed);
+  }
 
-    return t.success(strTrimmed.replaceAll(",", ""));
-  };
+  const match = regexp.exec(trimmed);
+  if (match === null) {
+    return t.failure(u, c, "regular expression did not find a match");
+  }
+
+  // undefined when the group did not take part in the match
+  const group = match[1] as string | undefined;
+  if (group === undefined) {
+    return t.failure(
+      u,
+      c,
+      captureGroupCount(regexp) === 0
+        ? "no capturing group present in the regular expression"
+        : "the first capturing group of the regular expression did not match",
+    );
+  }
+
+  return t.success(group.trim());
 }
 
 function isFiniteNumber(u: unknown): u is number {
@@ -43,26 +70,26 @@ export interface NumberFromOptions {
  *  @param {string} [name] - optional, name of the codec
  **/
 export function integerFrom(options?: NumberFromOptions) {
+  const regexp = options?.regexp && statelessRegExp(options.regexp);
+
   return new t.Type<number, number, unknown>(
     options?.name ?? "IntegerFromString",
-    t.Int.is,
-    (u, c) =>
-      pipe(
-        t.string.validate(u, c),
-        E.flatMap(getNumberAsString(c, options?.regexp)),
-        E.flatMap((str) =>
-          str.includes(".")
-            ? t.failure<string>(str, c, "cannot parse to an integer")
-            : t.success(str),
-        ),
-        E.flatMap((str) => {
-          const n = parseInt(str, 10);
-          return Number.isNaN(n)
-            ? t.failure(u, c, "cannot parse to an integer")
-            : t.success(n);
-        }),
-      ),
+    Number.isSafeInteger as (u: unknown) => u is number,
+    (u, c) => {
+      const text = readNumberText(u, c, regexp);
+      if (E.isLeft(text)) {
+        return text;
+      }
 
+      if (!INTEGER.test(text.right)) {
+        return t.failure(u, c, "cannot parse to an integer");
+      }
+
+      const n = Number(withoutCommas(text.right));
+      return Number.isSafeInteger(n)
+        ? t.success(n)
+        : t.failure(u, c, "cannot parse to a safe integer");
+    },
     t.identity,
   );
 }
@@ -73,20 +100,26 @@ export function integerFrom(options?: NumberFromOptions) {
  *  @param {string} [name] - optional, name of the codec
  **/
 export function floatFrom(options?: NumberFromOptions) {
+  const regexp = options?.regexp && statelessRegExp(options.regexp);
+
   return new t.Type<number, number, unknown>(
     options?.name ?? "FloatFromString",
     isFiniteNumber,
-    (u, c) =>
-      pipe(
-        t.string.validate(u, c),
-        E.flatMap(getNumberAsString(c, options?.regexp)),
-        E.flatMap((str) => {
-          const n = parseFloat(str);
-          return Number.isNaN(n)
-            ? t.failure(u, c, "cannot parse to a number")
-            : t.success(n);
-        }),
-      ),
+    (u, c) => {
+      const text = readNumberText(u, c, regexp);
+      if (E.isLeft(text)) {
+        return text;
+      }
+
+      if (!FLOAT.test(text.right)) {
+        return t.failure(u, c, "cannot parse to a number");
+      }
+
+      const n = Number(withoutCommas(text.right));
+      return Number.isFinite(n)
+        ? t.success(n)
+        : t.failure(u, c, "cannot parse to a finite number");
+    },
     t.identity,
   );
 }
@@ -112,6 +145,7 @@ export interface DecimalFromOptions extends Decimal.Config, NumberFromOptions {
  **/
 export function decimalFrom(options: DecimalFromOptions) {
   const D = Decimal.clone(options);
+  const regexp = options.regexp && statelessRegExp(options.regexp);
 
   const toDecimal = E.tryCatchK((n: Decimal.Value) => {
     const decimal = new D(n);
@@ -134,8 +168,8 @@ export function decimalFrom(options: DecimalFromOptions) {
     is,
     (u, c) =>
       pipe(
-        t.string.validate(u, c),
-        E.flatMap(getNumberAsString(c, options.regexp)),
+        readNumberText(u, c, regexp),
+        E.map(withoutCommas),
         E.flatMap(
           flow(
             toDecimal,
@@ -167,26 +201,32 @@ export const ZeroFromNull = new t.Type<number, number, unknown>(
  */
 export const DecimalFromPercentString = new t.Type<number, number, unknown>(
   "DecimalFromPercentString",
-  t.number.is,
-  (u, c) =>
-    pipe(
-      t.string.validate(u, c),
-      E.flatMap((str) =>
-        /^[^%]+%$/.test(str.trim())
-          ? t.success(str)
-          : t.failure<string>(
-              u,
-              c,
-              `${str} should contain a single trailing % character`,
-            ),
-      ),
-      E.flatMap((str) => {
-        const n = parseFloat(str);
-        return Number.isNaN(n)
-          ? t.failure(u, c, `cannot parse ${str} to a number`)
-          : t.success(n / 100);
-      }),
-    ),
+  isFiniteNumber,
+  (u, c) => {
+    if (typeof u !== "string") {
+      return t.failure(u, c);
+    }
 
+    const trimmed = u.trim();
+    const text = trimmed.slice(0, -1).trimEnd();
+    if (!trimmed.endsWith("%") || text.includes("%")) {
+      return t.failure(
+        u,
+        c,
+        `${u} should contain a single trailing % character`,
+      );
+    }
+
+    if (!DECIMAL.test(text)) {
+      return t.failure(u, c, `cannot parse ${u} to a number`);
+    }
+
+    // shift the decimal point instead of dividing, so "1.1%" is 0.011 and
+    // not 1.1 / 100 = 0.011000000000000001
+    const n = Number(`${withoutCommas(text)}e-2`);
+    return Number.isFinite(n)
+      ? t.success(n)
+      : t.failure(u, c, `cannot parse ${u} to a finite number`);
+  },
   t.identity,
 );

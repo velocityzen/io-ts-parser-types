@@ -73,6 +73,147 @@ describe("number", () => {
     expect(decode(IdFromString, "id1")).toEqual(undefined);
   });
 
+  test("integerFrom reads the whole field, not a prefix", () => {
+    const IntegerFromString = integerFrom();
+    for (const input of [
+      "12abc",
+      "1e5",
+      "0x1A",
+      "0b11",
+      "3 4",
+      "1,,2",
+      "1,5",
+      "12,34",
+      "1234,567",
+      ",123",
+      "123,",
+      "1.0",
+      "",
+      "+",
+      "-",
+      "Infinity",
+      "NaN",
+      "١٢",
+    ]) {
+      expect(decode(IntegerFromString, input), input).toBeUndefined();
+    }
+
+    expect(decode(IntegerFromString, "+5")).toBe(5);
+    expect(decode(IntegerFromString, "-5")).toBe(-5);
+    expect(decode(IntegerFromString, "1,234,567")).toBe(1234567);
+    expect(decode(IntegerFromString, "007")).toBe(7);
+  });
+
+  test("integerFrom rejects integers a number can't hold exactly", () => {
+    const IntegerFromString = integerFrom();
+    expect(decode(IntegerFromString, "9007199254740991")).toBe(
+      Number.MAX_SAFE_INTEGER,
+    );
+    expect(
+      PathReporter.report(IntegerFromString.decode("12345678901234567890")),
+    ).toEqual(["cannot parse to a safe integer"]);
+    expect(IntegerFromString.is(2 ** 53)).toBe(false);
+    expect(IntegerFromString.is(1.5)).toBe(false);
+    expect(IntegerFromString.is(-3)).toBe(true);
+  });
+
+  test("floatFrom reads the whole field, not a prefix", () => {
+    const FloatFromString = floatFrom();
+    for (const input of [
+      "1.2.3",
+      "12abc",
+      "1,5",
+      "1,,2",
+      "0x10",
+      "Infinity",
+      "-Infinity",
+      "NaN",
+      "1e",
+      "e5",
+      ".",
+      "",
+      "1 000",
+    ]) {
+      expect(decode(FloatFromString, input), input).toBeUndefined();
+    }
+
+    expect(decode(FloatFromString, ".5")).toBe(0.5);
+    expect(decode(FloatFromString, "5.")).toBe(5);
+    expect(decode(FloatFromString, "-1,000.25")).toBe(-1000.25);
+    expect(decode(FloatFromString, "1.5e3")).toBe(1500);
+    expect(decode(FloatFromString, "1E-3")).toBe(0.001);
+    expect(PathReporter.report(FloatFromString.decode("1e400"))).toEqual([
+      "cannot parse to a finite number",
+    ]);
+  });
+
+  test("number codecs read the first group of a regexp the same way", () => {
+    const IdFromString = integerFrom({ regexp: /id(.+)/ });
+    expect(decode(IdFromString, "id 1,000 ")).toBe(1000);
+    expect(decode(IdFromString, "id12abc")).toBeUndefined();
+
+    // g and y would make the regexp remember where it stopped
+    for (const flags of ["g", "y", "gy"]) {
+      const codec = floatFrom({
+        regexp: new RegExp(String.raw`v(\d+)`, flags),
+      });
+      expect(decode(codec, "v12"), flags).toBe(12);
+      expect(decode(codec, "v12"), flags).toBe(12);
+    }
+
+    const optional = integerFrom({ regexp: /id(\d+)?/ });
+    expect(PathReporter.report(optional.decode("id"))).toEqual([
+      "the first capturing group of the regular expression did not match",
+    ]);
+    expect(
+      PathReporter.report(integerFrom({ regexp: /id\d+/ }).decode("id1")),
+    ).toEqual(["no capturing group present in the regular expression"]);
+    expect(PathReporter.report(IdFromString.decode("x"))).toEqual([
+      "regular expression did not find a match",
+    ]);
+  });
+
+  test("number failures carry the input", () => {
+    for (const codec of [
+      integerFrom(),
+      floatFrom(),
+      DecimalFromPercentString,
+    ]) {
+      const result = codec.decode(" 12abc ");
+      expect(result._tag).toBe("Left");
+      if (result._tag === "Left") {
+        expect(result.left.map((e) => e.value)).toEqual([" 12abc "]);
+      }
+    }
+
+    expect(PathReporter.report(integerFrom().decode(5))).toEqual([
+      "Invalid value 5 supplied to : IntegerFromString",
+    ]);
+  });
+
+  test("DecimalFromPercentString reads the whole number", () => {
+    for (const input of [
+      "5x%",
+      "12abc%",
+      "Infinity%",
+      "1e2%",
+      "%",
+      " %",
+      "58%%",
+      "%58",
+      "58",
+    ]) {
+      expect(decode(DecimalFromPercentString, input), input).toBeUndefined();
+    }
+
+    expect(decode(DecimalFromPercentString, "1,000%")).toBe(10);
+    expect(decode(DecimalFromPercentString, " 58 % ")).toBe(0.58);
+    expect(decode(DecimalFromPercentString, "-12.5%")).toBe(-0.125);
+    // the nearest number to 0.011, not 1.1 / 100 = 0.011000000000000001
+    expect(decode(DecimalFromPercentString, "1.1%")).toBe(0.011);
+    expect(DecimalFromPercentString.is(Number.NaN)).toBe(false);
+  });
+
   test("DecimalFromPercentString", () => {
     expect(decode(DecimalFromPercentString, 0)).toBeUndefined();
     expect(decode(DecimalFromPercentString, 0.1)).toBeUndefined();
