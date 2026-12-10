@@ -52,6 +52,7 @@ This release has breaking changes, listed first. The [upgrade guide](https://git
 - The positional codecs work out their fields once, when they are built, instead of on every decode and encode.
 - The README and JSDoc state what the string encoders lose: `codecTypeFromString` cuts a value longer than its slot, and `codecTypeFromSeparatedValues` doesn't escape the separator.
 - `codecTypeFromString` encodes in time linear in the line. It used to copy the line for each field, unless the fields' names sorted in position order: 1,000 fields took 290 µs, now 18 µs, and an 8-field line 460 ns, now 260 ns.
+- The separated-values decoders split a line only as far as the last column they read. Reading 2 columns of a 1,000-column line took 17 µs, now 0.1 µs.
 
 ## 2.6.0 and earlier
 

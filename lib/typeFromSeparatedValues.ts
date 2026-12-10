@@ -89,12 +89,20 @@ function decodeWith(
   separator: string | RegExp,
   columns: readonly Column[],
 ) {
+  // split no further than the last column read: the values before it are
+  // the same. split reads its limit as a 32-bit unsigned integer, so cap
+  // it there rather than let a huge column wrap it to 0
+  const limit = Math.min(
+    columns.reduce((last, { position }) => Math.max(last, position + 1), 0),
+    2 ** 32 - 1,
+  );
+
   return (u: unknown, c: t.Context) => {
     if (typeof u !== "string") {
       return t.failure(u, c);
     }
 
-    const values = u.split(separator);
+    const values = u.split(separator, limit);
     const record: Record<string, string | undefined> = {};
     for (const { name, position } of columns) {
       // "".split("") is [], where every other split has a first value

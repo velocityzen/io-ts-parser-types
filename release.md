@@ -24,6 +24,7 @@ io-ts-parser-types 3.0.0 makes the number codecs strict and exact, fixes `floatF
 ## Faster
 
 - `codecTypeFromString` encodes in time linear in the line; it was quadratic in the number of fields unless their names sorted in position order.
+- The separated-values decoders split a line only as far as the last column they read.
 
 ## Deprecated
 
