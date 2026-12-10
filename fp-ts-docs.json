@@ -1,0 +1,6 @@
+{
+  "srcDir": "lib",
+  "exclude": ["lib/helpers.ts"],
+  "outputs": ["html"],
+  "enforceDescriptions": true
+}

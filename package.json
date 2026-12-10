@@ -2,16 +2,49 @@
   "name": "io-ts-parser-types",
   "version": "2.6.0",
   "description": "io-ts types for making parsers",
-  "main": "build/index.js",
-  "types": "build/lib/index.d.ts",
+  "type": "commonjs",
+  "main": "build/cjs/index.js",
+  "module": "build/esm/index.js",
+  "types": "build/cjs/index.d.ts",
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./build/esm/index.d.ts",
+        "default": "./build/esm/index.js"
+      },
+      "require": {
+        "types": "./build/cjs/index.d.ts",
+        "default": "./build/cjs/index.js"
+      }
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "build",
+    "CHANGELOG.md"
+  ],
+  "sideEffects": false,
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
+    "docs": "fp-ts-docs",
     "prebuild": "rimraf ./build",
-    "build": "rollup --config rollup.config.ts --configPlugin @rollup/plugin-typescript",
-    "compile": "tsc --project tsconfig.json --noEmit",
+    "build": "rimraf build && run-p build:*",
+    "bench": "npm run build && node scripts/bench.mjs",
+    "bench:scaling": "npm run build && node scripts/bench-scaling.mjs",
+    "postbuild": "node -e \"const fs = require('fs'); fs.writeFileSync('build/cjs/package.json', JSON.stringify({ type: 'commonjs' })); fs.writeFileSync('build/esm/package.json', JSON.stringify({ type: 'module' }))\"",
+    "check:package": "publint --strict && attw --pack . --profile node16 && node scripts/check-package.mjs",
+    "build:cjs": "tsc --outDir build/cjs --target esnext --module commonjs --declaration",
+    "build:esm": "tsc --outDir build/esm --target esnext --module esnext --declaration",
+    "compile": "tsc -p tsconfig.eslint.json",
     "compile:watch": "npm run compile -- --watch",
+    "format": "prettier . --check",
     "lint": "eslint .",
     "release": "npm run test && npm run lint && npm run build && release-it",
     "test": "vitest run",
+    "test:unit": "vitest run --project unit",
+    "test:props": "vitest run --project properties",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage"
   },
@@ -33,30 +66,31 @@
   "author": "Alexey Novikov <v@2dubs.com>",
   "license": "MIT",
   "peerDependencies": {
-    "fp-ts": "^2.13.1",
+    "fp-ts": "^2.16.0",
     "io-ts": "^2.2.20"
   },
-  "devDependencies": {
-    "@eslint/js": "^9.9.0",
-    "@types/eslint__js": "^8.42.3",
-    "@rollup/plugin-commonjs": "^28.0.0",
-    "@rollup/plugin-node-resolve": "^16.0.0",
-    "@rollup/plugin-typescript": "^12.0.0",
-    "@type-challenges/utils": "^0.1.1",
-    "@types/node": "^22.0.0",
-    "eslint": "^9.0.0",
-    "io-ts-types": "^0.5.19",
-    "prettier": "^3.0.1",
-    "release-it": "^18.0.0",
-    "rimraf": "^6.0.0",
-    "rollup": "^4.8.0",
-    "rollup-plugin-node-externals": "^8.0.0",
-    "typescript": "^5.0.0",
-    "typescript-eslint": "^8.2.0",
-    "@vitest/coverage-v8": "^3.0.7",
-    "vitest": "^3.0.7"
-  },
   "dependencies": {
-    "decimal.js": "^10.4.3"
+    "decimal.js": "^10.6.0"
+  },
+  "devDependencies": {
+    "@arethetypeswrong/cli": "0.18.5",
+    "@eslint/js": "^10.0.1",
+    "@hegeldev/hegel": "0.6.5",
+    "@types/node": "^22.20.7",
+    "@unsplash/ts-namespace-import-plugin": "^1.0.0",
+    "@vitest/coverage-v8": "^5.1.2",
+    "eslint": "^10.16.0",
+    "fp-ts": "^2.16.11",
+    "fp-ts-docs": "^0.1.0",
+    "io-ts": "^2.2.22",
+    "io-ts-types": "^0.5.19",
+    "npm-run-all2": "^9.1.0",
+    "prettier": "^3.10.2",
+    "publint": "0.3.25",
+    "release-it": "^21.2.0",
+    "rimraf": "^6.1.4",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.75.0",
+    "vitest": "^5.1.2"
   }
 }
