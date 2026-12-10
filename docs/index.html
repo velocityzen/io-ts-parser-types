@@ -77,7 +77,7 @@ assert<span class="tok-punctuation">.</span><span class="tok-function">equal</sp
 <li><code>regexp</code>: read the number from the first capturing group of this regular expression instead of from the whole string. Its <code>g</code> and <code>y</code> flags are ignored.</li>
 <li><code>name</code>: the codec&#39;s name. The second argument, when given, wins.</li>
 <li><code>decimals</code> (<code>decimalFrom</code> only, required): the most digits allowed after the point.</li>
-<li><code>decimalFrom</code> also takes decimal.js&#39;s <a href="https://mikemcl.github.io/decimal.js/#constructor-properties">configuration</a>, such as <code>precision</code> and <code>rounding</code>, for the decimals it decodes.</li>
+<li><code>decimalFrom</code> also takes decimal.js&#39;s <a href="https://mikemcl.github.io/decimal.js/#constructor-properties">configuration</a>, such as <code>precision</code> and <code>rounding</code>, for the decimals it decodes. A number outside <code>minE</code> and <code>maxE</code>, which decimal.js would read as 0 or Infinity, fails.</li>
 </ul>
 <pre class="code" data-language="ts"><code><span class="tok-keyword">import</span> assert <span class="tok-keyword">from</span> <span class="tok-string">&quot;node:assert/strict&quot;</span><span class="tok-punctuation">;</span>
 <span class="tok-keyword">import</span> <span class="tok-punctuation">{</span> <span class="tok-type">PathReporter</span> <span class="tok-punctuation">}</span> <span class="tok-keyword">from</span> <span class="tok-string">&quot;io-ts/lib/PathReporter.js&quot;</span><span class="tok-punctuation">;</span>

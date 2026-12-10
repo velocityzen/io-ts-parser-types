@@ -68,7 +68,7 @@ The options of `integerFrom`, `floatFrom` and `decimalFrom`:
 - `regexp`: read the number from the first capturing group of this regular expression instead of from the whole string. Its `g` and `y` flags are ignored.
 - `name`: the codec's name. The second argument, when given, wins.
 - `decimals` (`decimalFrom` only, required): the most digits allowed after the point.
-- `decimalFrom` also takes decimal.js's [configuration](https://mikemcl.github.io/decimal.js/#constructor-properties), such as `precision` and `rounding`, for the decimals it decodes.
+- `decimalFrom` also takes decimal.js's [configuration](https://mikemcl.github.io/decimal.js/#constructor-properties), such as `precision` and `rounding`, for the decimals it decodes. A number outside `minE` and `maxE`, which decimal.js would read as 0 or Infinity, fails.
 
 ```ts
 import assert from "node:assert/strict";

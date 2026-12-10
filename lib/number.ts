@@ -200,7 +200,9 @@ export interface DecimalFromOptions extends Decimal.Config, NumberFromOptions {
  * The string, trimmed, must be the whole number: an optional sign, then
  * digits written plainly (`1234`) or grouped in threes by commas (`1,234`),
  * then an optional fraction, with no exponent. A number with more than
- * `decimals` digits after the point fails. `is` accepts finite decimals with
+ * `decimals` digits after the point fails, and so does one decimal.js can't
+ * hold with the `minE` and `maxE` given, which it would read as 0 or
+ * Infinity. `is` accepts finite decimals with
  * at most `decimals` places, from any copy of decimal.js. Encode writes every
  * digit, in plain notation.
  *
@@ -258,6 +260,19 @@ export function decimalFrom(
       }
 
       const decimal = new D(withoutCommas(text.right));
+      // decimal.js turns a number whose exponent is past maxE into
+      // Infinity, and one below minE into 0, without an error
+      if (
+        !decimal.isFinite() ||
+        (decimal.isZero() && /[1-9]/.test(text.right))
+      ) {
+        return t.failure(
+          u,
+          c,
+          `out of range: decimal.js's minE is ${String(D.minE)} and maxE ${String(D.maxE)}`,
+        );
+      }
+
       const places = decimal.decimalPlaces();
       return places <= decimals
         ? t.success(decimal)

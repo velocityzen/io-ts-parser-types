@@ -277,6 +277,19 @@ describe("number", () => {
     expect(decodeEncodeOrUndefined(Short, "1234.5678")).toBe("1234.5678");
   });
 
+  test("decimalFrom fails on numbers past the configured minE and maxE", () => {
+    // decimal.js reads them as 0 and Infinity
+    const Small = decimalFrom({ decimals: 6, minE: -3, maxE: 3 });
+    expect(decode(Small, "0.001")?.toFixed()).toBe("0.001");
+    expect(decode(Small, "9,999.5")?.toFixed()).toBe("9999.5");
+    expect(decode(Small, "-0.000")?.isZero()).toBe(true);
+    for (const text of ["0.0001", "-0.00012", "10000", "12,345.5"]) {
+      expect(PathReporter.report(Small.decode(text)), text).toEqual([
+        "out of range: decimal.js's minE is -3 and maxE 3",
+      ]);
+    }
+  });
+
   test("decimalFrom is checks the decimal places and finiteness", () => {
     const Money = decimalFrom({ decimals: 2 });
     expect(Money.is(new Decimal("1.23"))).toBe(true);
