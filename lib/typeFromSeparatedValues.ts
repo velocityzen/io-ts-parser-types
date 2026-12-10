@@ -1,9 +1,28 @@
+/**
+ * Codecs for strings of values with a separator between them, such as a line
+ * of CSV without quoting.
+ *
+ * @since 2.4.0
+ */
 import * as t from "io-ts";
 import { FieldValue, fieldsOf, withSchema } from "./helpers.js";
 
-/** The column of each field, counted from 0. */
+/**
+ * The `schema` a separated-values codec carries: the column of each field,
+ * counted from 0, read-only.
+ *
+ * @category model
+ * @since 2.4.0
+ */
 export type FromSeparatedValuesSchema<P> = Readonly<Record<keyof P, number>>;
 
+/**
+ * The fields of a separated-values string: for each one, its `position`, the
+ * column counted from 0, and the `codec` the column is decoded with.
+ *
+ * @category model
+ * @since 2.4.0
+ */
 export type PropsFromSeparatedValues = Record<
   string,
   {
@@ -12,6 +31,13 @@ export type PropsFromSeparatedValues = Record<
   }
 >;
 
+/**
+ * The codec `typeFromSeparatedValues` returns: a record of the fields'
+ * decoded values, which encodes to a record of their encoded values.
+ *
+ * @category model
+ * @since 2.4.0
+ */
 export type TypeCFromSeparatedValues<P extends PropsFromSeparatedValues> =
   t.InterfaceType<
     { [K in keyof P]: P[K]["codec"] },
@@ -19,6 +45,13 @@ export type TypeCFromSeparatedValues<P extends PropsFromSeparatedValues> =
     { [K in keyof P]: t.OutputOf<P[K]["codec"]> }
   > & { readonly schema: FromSeparatedValuesSchema<P> };
 
+/**
+ * The codec `codecTypeFromSeparatedValues` returns: a record of the fields'
+ * decoded values, which encodes back to a separated-values string.
+ *
+ * @category model
+ * @since 2.4.0
+ */
 export type CodecTypeCFromSeparatedValues<P extends PropsFromSeparatedValues> =
   t.InterfaceType<
     { [K in keyof P]: P[K]["codec"] },
@@ -73,8 +106,40 @@ function decodeWith(
 }
 
 /**
- * A codec that splits a string by `separator` and reads each field from its
- * column. Encode returns the object of encoded fields.
+ * A codec that splits a string by `separator`, a string or a regular
+ * expression, and decodes each field's column with the field's codec. A
+ * column past the last is `undefined`. Encode returns the record of encoded
+ * fields, not a string: use `codecTypeFromSeparatedValues` to write the
+ * string back.
+ *
+ * The codec's `props` are the fields' codecs, and its `schema` their
+ * columns. It throws a `TypeError` naming the field when a position isn't an
+ * integer from 0.
+ *
+ * @example
+ * import { NumberFromString } from "io-ts-types";
+ * import {
+ *   decodeOrUndefined,
+ *   TrimmedString,
+ *   typeFromSeparatedValues,
+ * } from "io-ts-parser-types";
+ *
+ * const Row = typeFromSeparatedValues(
+ *   /\s*;\s+/,
+ *   {
+ *     name: { position: 0, codec: TrimmedString },
+ *     age: { position: 2, codec: NumberFromString },
+ *   },
+ *   "Row",
+ * );
+ *
+ * assert.deepStrictEqual(decodeOrUndefined(Row, "Ada ; London ; 36"), {
+ *   name: "Ada",
+ *   age: 36,
+ * });
+ *
+ * @category combinators
+ * @since 2.4.0
  */
 export function typeFromSeparatedValues<P extends PropsFromSeparatedValues>(
   separator: string | RegExp,
@@ -98,10 +163,40 @@ export function typeFromSeparatedValues<P extends PropsFromSeparatedValues>(
 }
 
 /**
- * A codec that splits a string by `separator` and reads each field from its
- * column, and encodes back to a string with each field in its column. A
- * column no field uses is empty. Values are written as they are, so a value
- * that contains the separator splits into more columns.
+ * A codec that splits a string by `separator` and decodes each field's
+ * column, as `typeFromSeparatedValues` does, and encodes back to a string
+ * with each encoded value in its column, joined by `separator`. A column no
+ * field uses is empty, and so is a `null` or `undefined` value.
+ *
+ * Values are written as they are, with no quoting or escaping, and since
+ * io-ts encode can't fail, nothing reports a value that contains the
+ * separator: it splits into more columns when decoded.
+ *
+ * @example
+ * import { NumberFromString } from "io-ts-types";
+ * import {
+ *   codecTypeFromSeparatedValues,
+ *   decodeOrUndefined,
+ * } from "io-ts-parser-types";
+ * import * as t from "io-ts";
+ *
+ * const Row = codecTypeFromSeparatedValues(
+ *   "|",
+ *   {
+ *     name: { position: 0, codec: t.string },
+ *     age: { position: 2, codec: NumberFromString },
+ *   },
+ *   "Row",
+ * );
+ *
+ * assert.deepStrictEqual(decodeOrUndefined(Row, "Ada|London|36"), {
+ *   name: "Ada",
+ *   age: 36,
+ * });
+ * assert.strictEqual(Row.encode({ name: "Ada", age: 36 }), "Ada||36");
+ *
+ * @category combinators
+ * @since 2.4.0
  */
 export function codecTypeFromSeparatedValues<
   P extends PropsFromSeparatedValues,

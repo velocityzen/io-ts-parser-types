@@ -1,0 +1,56 @@
+# Changelog
+
+## 3.0.0
+
+This release has breaking changes, listed first. The [upgrade guide](https://github.com/velocityzen/io-ts-parser-types/blob/main/UPGRADING.md) shows what to change in your code.
+
+### Breaking
+
+- `fp-ts` 2.16 or later is a peer dependency (was 2.13.1). Below 2.14, which added `Either.flatMap`, every decode of the number, fixed-width and separated-values codecs threw. `io-ts` stays at 2.2.20 or later.
+- Node 22 or later is required.
+- The package has an `exports` map, with CommonJS in `build/cjs` and ES modules in `build/esm`. Deep imports such as `io-ts-parser-types/build/lib/number` no longer resolve: import from `io-ts-parser-types`.
+- `integerFrom`, `floatFrom` and `DecimalFromPercentString` read the whole field, trimmed. They used to read a prefix after deleting every comma, so a malformed field decoded to another number: `"12abc"` was 12, `"1,5"` was 15, `"1.2.3"` was 1.2 and `"1,000%"` was 0.01, and `integerFrom` read `"1e5"` as 1 and `"0x1A"` as 0. These now fail. Commas are allowed only between groups of three digits.
+- `integerFrom` fails on integers beyond `Number.MAX_SAFE_INTEGER` instead of rounding them, and its `is` accepts safe integers only.
+- `floatFrom` and `DecimalFromPercentString` fail on `"Infinity"` and on numbers that overflow to it, such as `"1e400"`.
+- `decimalFrom` reads plain decimal notation only. It used to decode `"NaN"`, `"Infinity"`, exponents and hexadecimal, binary and octal literals: `decimalFrom({ decimals: 2 })` decoded `"0x1F"` as 31 and `"1.5e1"` as 15.
+- `decimalFrom` encodes every digit, in plain notation (`toFixed()`). It used to round to the precision, 20 significant digits by default, and write exponents: `"12345678901234567890.12"` encoded as `"12345678901234567890"`, and `"0.00000001"` as `"1e-8"`.
+- `decimalFrom` throws a `TypeError` when `decimals` isn't a non-negative integer. `NaN` or a negative number used to make every decode pass or every decode fail.
+- `typeFromRegexp` throws a `TypeError` when its regexp has no named capturing group. Every decode used to fail instead.
+- `typeFromString`, `codecTypeFromString`, `typeFromSeparatedValues` and `codecTypeFromSeparatedValues` throw a `TypeError` naming the field when a position can't work: `[2]`, `[3, 1]`, `-1` or `1.5`. Such a schema used to decode garbage.
+- The positional codecs' `schema` is a frozen copy, read-only in its type: `Readonly<Record<keyof P, readonly number[]>>` for fixed-width and `Readonly<Record<keyof P, number>>` for separated values.
+- `TrimmedString.is` accepts only strings that are already trimmed, the values decode returns. `TrimmedString.is(" a ")` was `true`.
+- `nullFrom` trims the strings in `match` as it trims its input. `match: [" N/A "]` used to match nothing.
+- `booleanFrom` throws a `TypeError` when its options have neither a `true` nor a `false` value.
+
+### Added
+
+- `integerFrom`, `floatFrom` and `decimalFrom` take the codec's name as their second argument, like the other codecs. `options.name` still works.
+- A native ES module build.
+- An API reference, generated into `docs/` by `npm run docs` with [fp-ts-docs](https://github.com/velocityzen/fp-ts-docs). Every export is documented, and its examples are type-checked and run in CI.
+- The README covers every export, and its examples are type-checked and run by the tests.
+
+### Deprecated
+
+- `toLowerCaseIfString`, `mapToLowerCaseIfString` and `trimIfString` are internal helpers that were exported by mistake. They will be removed in 4.0.
+
+### Fixed
+
+- `floatFrom`'s `is` accepts the floats it decodes. It was `t.Int.is`, so `floatFrom().is(1.5)` was `false`, and a `floatFrom` codec in a `t.union` or a `matchPartial` case picked the wrong member.
+- `matchPartial`'s `is` checks the selected case's codec as well as `match`. It accepted values that decode never returns.
+- `MatchPartialC` types every case. It typed only the first 15, through 500 lines of conditional types keyed on a misspelt `lenght`.
+- The positional codecs' `props` are typed as the field codecs, as they are at runtime. They were typed as the schema entries, so `codec.props.x.position` type-checked and was `undefined`.
+- `typeFromRegexp` reports a failure inside its codec with the full path, such as `field/prop`. It used to start a new context.
+- `typeFromRegexp` and the number codecs' `regexp` option ignore the `g` and `y` flags. With `y`, decoding the same input twice failed the second time; with `g`, `typeFromRegexp` failed on every input.
+- A number codec whose regexp's first group took no part in the match says so, rather than "no capturing group present in the regular expression".
+- `DecimalFromPercentString` moves the decimal point instead of dividing by 100, so `"1.1%"` decodes to `0.011` and not `0.011000000000000001`. Spaces before the `%` are allowed.
+- The package no longer ships `.tool-versions`.
+
+### Changed
+
+- Every number codec failure carries the input as its `value`. Some carried the trimmed or comma-stripped string.
+- The positional codecs work out their fields once, when they are built, instead of on every decode and encode.
+- The README and JSDoc state what the string encoders lose: `codecTypeFromString` cuts a value longer than its slot, and `codecTypeFromSeparatedValues` doesn't escape the separator.
+
+## 2.6.0 and earlier
+
+See the [tags on GitHub](https://github.com/velocityzen/io-ts-parser-types/tags).

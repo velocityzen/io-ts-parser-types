@@ -1,3 +1,9 @@
+/**
+ * Codecs for fixed-width strings, where each field sits at the same
+ * character positions on every line.
+ *
+ * @since 1.0.0
+ */
 import * as t from "io-ts";
 import { FieldValue, fieldsOf, withSchema } from "./helpers.js";
 
@@ -7,8 +13,23 @@ import { FieldValue, fieldsOf, withSchema } from "./helpers.js";
  */
 type Position = readonly number[];
 
+/**
+ * The `schema` a fixed-width codec carries: the `[start, end]` position of
+ * each field, read-only.
+ *
+ * @category model
+ * @since 1.0.0
+ */
 export type FromStringSchema<P> = Readonly<Record<keyof P, Position>>;
 
+/**
+ * The fields of a fixed-width string: for each one, its `position`, the
+ * `[start, end]` arguments of `String.prototype.substring` with
+ * `0 <= start <= end`, and the `codec` its text is decoded with.
+ *
+ * @category model
+ * @since 1.0.0
+ */
 export type PropsFromString = Record<
   string,
   {
@@ -17,12 +38,26 @@ export type PropsFromString = Record<
   }
 >;
 
+/**
+ * The codec `typeFromString` returns: a record of the fields' decoded
+ * values, which encodes to a record of their encoded values.
+ *
+ * @category model
+ * @since 1.0.0
+ */
 export type TypeCFromString<P extends PropsFromString> = t.InterfaceType<
   { [K in keyof P]: P[K]["codec"] },
   { [K in keyof P]: t.TypeOf<P[K]["codec"]> },
   { [K in keyof P]: t.OutputOf<P[K]["codec"]> }
 > & { readonly schema: FromStringSchema<P> };
 
+/**
+ * The codec `codecTypeFromString` returns: a record of the fields' decoded
+ * values, which encodes back to a fixed-width string.
+ *
+ * @category model
+ * @since 1.0.0
+ */
 export type CodecTypeCFromString<P extends PropsFromString> = t.InterfaceType<
   { [K in keyof P]: P[K]["codec"] },
   { [K in keyof P]: t.TypeOf<P[K]["codec"]> },
@@ -77,8 +112,38 @@ function decodeWith(typeCodec: t.Mixed, slots: readonly Slot[]) {
 }
 
 /**
- * A codec that reads each field from its `[start, end]` slice of a string.
- * Encode returns the object of encoded fields.
+ * A codec that reads each field from its `[start, end]` slice of a string
+ * and decodes it with the field's codec. A slice past the end of the string
+ * is `""`. Encode returns the record of encoded fields, not a string: use
+ * `codecTypeFromString` to write the string back.
+ *
+ * The codec's `props` are the fields' codecs, and its `schema` their
+ * positions. It throws a `TypeError` naming the field when a position isn't
+ * `[start, end]` with `0 <= start <= end`.
+ *
+ * @example
+ * import { BooleanFromString, NumberFromString } from "io-ts-types";
+ * import { decodeOrUndefined, typeFromString } from "io-ts-parser-types";
+ *
+ * const Row = typeFromString(
+ *   {
+ *     id: { position: [1, 2], codec: NumberFromString },
+ *     active: { position: [5, 9], codec: BooleanFromString },
+ *   },
+ *   "Row",
+ * );
+ *
+ * assert.deepStrictEqual(decodeOrUndefined(Row, "12345true78"), {
+ *   id: 2,
+ *   active: true,
+ * });
+ * assert.deepStrictEqual(Row.encode({ id: 2, active: true }), {
+ *   id: "2",
+ *   active: "true",
+ * });
+ *
+ * @category combinators
+ * @since 1.0.0
  */
 export function typeFromString<P extends PropsFromString>(
   propsSchema: P,
@@ -98,10 +163,41 @@ export function typeFromString<P extends PropsFromString>(
 }
 
 /**
- * A codec that reads each field from its `[start, end]` slice of a string,
- * and encodes back to a string with each field in its slice: numbers
- * right-aligned, other values left-aligned, padded with spaces. A value
- * longer than its slice is cut to fit.
+ * A codec that reads each field from its `[start, end]` slice of a string, as
+ * `typeFromString` does, and encodes back to a string with each encoded
+ * value in its slice: numbers right-aligned, other values left-aligned,
+ * padded with spaces, and `null` or `undefined` as spaces.
+ *
+ * A value longer than its slice is cut to fit, and since io-ts encode can't
+ * fail, nothing reports it: make each slice as wide as the longest value it
+ * holds.
+ *
+ * @example
+ * import {
+ *   codecTypeFromString,
+ *   decodeOrUndefined,
+ *   integerFrom,
+ *   TrimmedString,
+ * } from "io-ts-parser-types";
+ *
+ * const Row = codecTypeFromString(
+ *   {
+ *     id: { position: [0, 4], codec: integerFrom() },
+ *     name: { position: [4, 10], codec: TrimmedString },
+ *   },
+ *   "Row",
+ * );
+ *
+ * assert.deepStrictEqual(decodeOrUndefined(Row, "  42Ada   "), {
+ *   id: 42,
+ *   name: "Ada",
+ * });
+ * assert.strictEqual(Row.encode({ id: 42, name: "Ada" }), "  42Ada   ");
+ * // too long for its slice: cut, silently
+ * assert.strictEqual(Row.encode({ id: 42, name: "Adalovelace" }), "  42Adalov");
+ *
+ * @category combinators
+ * @since 1.0.0
  */
 export function codecTypeFromString<P extends PropsFromString>(
   propsSchema: P,

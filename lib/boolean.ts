@@ -1,6 +1,25 @@
+/**
+ * `booleanFrom`: a codec that reads a boolean from the values a source uses
+ * for true and false, such as `"Y"` and `"N"`.
+ *
+ * @since 2.2.0
+ */
 import * as t from "io-ts";
 import { normalizer } from "./helpers.js";
 
+/**
+ * Options for `booleanFrom`: the value that means `true`, the value that
+ * means `false`, or both. Values are compared with `===` after strings are
+ * trimmed.
+ *
+ * - `strict`: with only one of the values, fail on anything else instead of
+ *   reading it as the other boolean. Default `false`.
+ * - `caseSensitive`: set it to `false` to compare strings in lower case.
+ *   Default `true`.
+ *
+ * @category options
+ * @since 2.2.0
+ */
 export type BooleanFromOptions = {
   strict?: boolean;
   caseSensitive?: boolean;
@@ -18,13 +37,37 @@ export type BooleanFromOptions = {
 );
 
 /**
- * generic boolean codec creator function.
+ * A codec that decodes the values in `values` to booleans. Strings are
+ * trimmed first, and lower-cased too when `caseSensitive` is `false`.
  *
- * With both a `true` and a `false` value, decode accepts those two only.
- * With one of them, anything else decodes to the other boolean, unless
- * `strict` is set. Strings are trimmed, and lower-cased too when
- * `caseSensitive` is `false`.
- **/
+ * With both a `true` and a `false` value, decode accepts those two only. With
+ * one of them, anything else decodes to the other boolean, unless `strict` is
+ * set. Encode returns the boolean as it is. The name defaults to a
+ * description of the values, such as `BooleanFrom (True: "Y" / False: "N")`.
+ *
+ * It throws a `TypeError` when `values` has neither a `true` nor a `false`
+ * value.
+ *
+ * @example
+ * import { isLeft } from "fp-ts/lib/Either.js";
+ * import { booleanFrom, decodeOrUndefined } from "io-ts-parser-types";
+ *
+ * const YesNo = booleanFrom({ true: "Y", false: "N", caseSensitive: false });
+ * assert.strictEqual(decodeOrUndefined(YesNo, " y "), true);
+ * assert.strictEqual(decodeOrUndefined(YesNo, "N"), false);
+ * assert.ok(isLeft(YesNo.decode("maybe")));
+ *
+ * // only "1" is true, and anything else is false
+ * const One = booleanFrom({ true: "1" });
+ * assert.strictEqual(decodeOrUndefined(One, "0"), false);
+ *
+ * // unless strict
+ * const OnlyOne = booleanFrom({ true: "1", strict: true });
+ * assert.strictEqual(decodeOrUndefined(OnlyOne, "0"), undefined);
+ *
+ * @category constructors
+ * @since 2.2.0
+ */
 export function booleanFrom(
   values: BooleanFromOptions,
   name?: string,

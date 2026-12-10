@@ -1,6 +1,11 @@
+/**
+ * Codecs that read numbers from strings: integers, floats, decimals and
+ * percentages, with commas between thousands.
+ *
+ * @since 2.2.0
+ */
 import Decimal from "decimal.js";
 import * as E from "fp-ts/lib/Either.js";
-import { pipe } from "fp-ts/lib/function.js";
 import * as t from "io-ts";
 import { captureGroupCount, statelessRegExp } from "./helpers.js";
 
@@ -59,16 +64,45 @@ function isFiniteNumber(u: unknown): u is number {
   return typeof u === "number" && Number.isFinite(u);
 }
 
+/**
+ * Options for `integerFrom` and `floatFrom`.
+ *
+ * @category options
+ * @since 2.2.0
+ */
 export interface NumberFromOptions {
+  /**
+   * Read the number from the first capturing group of this regular
+   * expression, instead of from the whole string. Its `g` and `y` flags are
+   * ignored.
+   */
   regexp?: RegExp;
+  /** The codec's name. The second argument, when given, wins. */
   name?: string;
 }
 
 /**
- *  generic codec creation function for integer values
- *  @param {RegExp} [regexp] - optional, RegExp, matches string and returns **first** group as a number, ignores commas as a thousand separator
- *  @param {string} [name] - optional, name of the codec; also accepted as `options.name`
- **/
+ * A codec that decodes a string to an integer.
+ * The string, trimmed, must be the whole number: an optional sign, then
+ * digits written plainly (`1234`) or grouped in threes by commas (`1,234`).
+ * Anything else fails, and so does an integer beyond
+ * `Number.MAX_SAFE_INTEGER`, which a number can't hold exactly. `is` accepts
+ * safe integers, and encode returns the number.
+ *
+ * @example
+ * import { decodeOrUndefined, integerFrom } from "io-ts-parser-types";
+ *
+ * const Integer = integerFrom();
+ * assert.strictEqual(decodeOrUndefined(Integer, " -1,234 "), -1234);
+ * assert.strictEqual(decodeOrUndefined(Integer, "12px"), undefined);
+ * assert.strictEqual(decodeOrUndefined(Integer, "1,23"), undefined);
+ *
+ * const Quantity = integerFrom({ regexp: /qty: (\S+)/ }, "Quantity");
+ * assert.strictEqual(decodeOrUndefined(Quantity, "qty: 12 pcs"), 12);
+ *
+ * @category constructors
+ * @since 2.2.0
+ */
 export function integerFrom(
   options?: NumberFromOptions,
   name = options?.name ?? "IntegerFromString",
@@ -98,10 +132,24 @@ export function integerFrom(
 }
 
 /**
- *  generic codec creation function for float values
- *  @param {RegExp} [regexp] - optional, RegExp, matches string and returns **first** group as a number, ignores commas as a thousand separator
- *  @param {string} [name] - optional, name of the codec; also accepted as `options.name`
- **/
+ * A codec that decodes a string to a finite number.
+ * The string, trimmed, must be the whole number: an optional sign, then
+ * digits written plainly (`1234`) or grouped in threes by commas (`1,234`),
+ * then an optional fraction (`1.5`, `1.`, `.5`) and exponent (`1e3`).
+ * Anything else fails, and so do `NaN`, `Infinity` and numbers too large for
+ * a float. `is` accepts finite numbers, and encode returns the number.
+ *
+ * @example
+ * import { decodeOrUndefined, floatFrom } from "io-ts-parser-types";
+ *
+ * const Float = floatFrom();
+ * assert.strictEqual(decodeOrUndefined(Float, "1,234.5"), 1234.5);
+ * assert.strictEqual(decodeOrUndefined(Float, "-.5e2"), -50);
+ * assert.strictEqual(decodeOrUndefined(Float, "Infinity"), undefined);
+ *
+ * @category constructors
+ * @since 2.2.0
+ */
 export function floatFrom(
   options?: NumberFromOptions,
   name = options?.name ?? "FloatFromString",
@@ -130,25 +178,49 @@ export function floatFrom(
   );
 }
 
+/**
+ * Options for `decimalFrom`: `decimals`, the options of `integerFrom`, and
+ * decimal.js's configuration (`precision`, `rounding` and so on; see
+ * [decimal.js](https://mikemcl.github.io/decimal.js/#constructor-properties)),
+ * which apply to the decimals the codec decodes.
+ *
+ * @category options
+ * @since 2.3.0
+ */
 export interface DecimalFromOptions extends Decimal.Config, NumberFromOptions {
+  /**
+   * The most digits allowed after the decimal point. Required: a
+   * non-negative integer.
+   */
   decimals: number;
 }
 
 /**
- *  generic codec creation function for decimal values
- *  @param {intger} decimals - max number of decimal digits to allow
- *  @param {RegExp} [regexp] - RegExp, matches string and returns **first** group as a number, ignores commas as a thousand separator
- *  @param {string} [name] - name of the codec; also accepted as `options.name`
- *  @param [precision] - The maximum number of significant digits of the result of an operation.
- *  @param [rounding] - The default rounding mode used when rounding the result of an operation to precision significant digits
- *  @param [minE] - The negative exponent limit, i.e. the exponent value below which underflow to zero occurs.
- *  @param [maxE] - The positive exponent limit, i.e. the exponent value above which overflow to Infinity occurs.
- *  @param [toExpNeg] - The negative exponent value at and below which toString returns exponential notation.
- *  @param [toExpPos] - The positive exponent value at and above which toString returns exponential notation.
- *  @param [modulo] - The modulo mode used when calculating the modulus: a mod n.
- *  @param [crypto] - The value that determines whether cryptographically-secure pseudo-random number generation is used.
- *  for more info http://mikemcl.github.io/decimal.js/#constructor-properties
- **/
+ * A codec that decodes a string to a decimal.js `Decimal`, exactly.
+ * The string, trimmed, must be the whole number: an optional sign, then
+ * digits written plainly (`1234`) or grouped in threes by commas (`1,234`),
+ * then an optional fraction, with no exponent. A number with more than
+ * `decimals` digits after the point fails. `is` accepts finite decimals with
+ * at most `decimals` places, from any copy of decimal.js. Encode writes every
+ * digit, in plain notation.
+ *
+ * It throws a `TypeError` when `decimals` isn't a non-negative integer.
+ *
+ * @example
+ * import { decodeOrUndefined, decimalFrom } from "io-ts-parser-types";
+ *
+ * const Price = decimalFrom({ decimals: 2 });
+ * const price = decodeOrUndefined(Price, "1,234.50");
+ * assert.strictEqual(price?.toFixed(2), "1234.50");
+ * assert.strictEqual(decodeOrUndefined(Price, "0.125"), undefined);
+ *
+ * // 0.1 + 0.2 is exact with decimals
+ * const sum = decodeOrUndefined(Price, "0.1")?.plus("0.2");
+ * assert.strictEqual(sum && Price.encode(sum), "0.3");
+ *
+ * @category constructors
+ * @since 2.3.0
+ */
 export function decimalFrom(
   options: DecimalFromOptions,
   name = options.name ?? "DecimalFromString",
@@ -201,23 +273,48 @@ export function decimalFrom(
   );
 }
 
-/*
- * For use with a field that shouldn't be null and you want to cast to a number
+/**
+ * A codec that decodes `null` to `0`, for a number field a source leaves
+ * `null`, and fails on anything else, `undefined` included. Encode is one
+ * way: it returns the number, so `0` encodes to `0`, not `null`. Combine it
+ * with a number codec in `t.union`.
+ *
+ * @example
+ * import * as t from "io-ts";
+ * import { decodeOrUndefined, ZeroFromNull } from "io-ts-parser-types";
+ *
+ * const Count = t.union([t.number, ZeroFromNull]);
+ * assert.strictEqual(decodeOrUndefined(Count, null), 0);
+ * assert.strictEqual(decodeOrUndefined(Count, 3), 3);
+ * assert.strictEqual(ZeroFromNull.encode(0), 0);
+ *
+ * @category codecs
+ * @since 2.2.0
  */
 export const ZeroFromNull = new t.Type<number, number, unknown>(
   "ZeroFromNull",
   t.number.is,
-  (u, c) =>
-    pipe(
-      t.null.validate(u, c),
-      E.flatMap(() => t.success(0)),
-    ),
+  (u, c) => (u === null ? t.success(0) : t.failure(u, c)),
   t.identity,
 );
 
-/*
- * For fields that should be converted to a percent value as a decimal (e.g., 58% -> 0.58).
- * It drops the "%" and divides by 100.
+/**
+ * A codec that decodes a percentage to a fraction: `"58%"` to `0.58`. The
+ * string, trimmed, must be a number as `decimalFrom` reads it, then a single
+ * `%`; spaces before the `%` are allowed. The decimal point is moved two
+ * places rather than divided by 100, so `"1.1%"` is `0.011` exactly as
+ * written. Encode is one way: it returns the fraction, not a string.
+ *
+ * @example
+ * import { DecimalFromPercentString, decodeOrUndefined } from "io-ts-parser-types";
+ *
+ * assert.strictEqual(decodeOrUndefined(DecimalFromPercentString, "58%"), 0.58);
+ * assert.strictEqual(decodeOrUndefined(DecimalFromPercentString, " 1.1 % "), 0.011);
+ * assert.strictEqual(decodeOrUndefined(DecimalFromPercentString, "58"), undefined);
+ * assert.strictEqual(DecimalFromPercentString.encode(0.58), 0.58);
+ *
+ * @category codecs
+ * @since 2.2.0
  */
 export const DecimalFromPercentString = new t.Type<number, number, unknown>(
   "DecimalFromPercentString",

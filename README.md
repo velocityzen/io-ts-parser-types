@@ -3,161 +3,355 @@
 [![NPM Version](https://img.shields.io/npm/v/io-ts-parser-types.svg?style=flat-square)](https://www.npmjs.com/package/io-ts-parser-types)
 [![NPM Downloads](https://img.shields.io/npm/dt/io-ts-parser-types.svg?style=flat-square)](https://www.npmjs.com/package/io-ts-parser-types)
 
-io-ts codec types for parsing data
+[io-ts](https://github.com/gcanti/io-ts) codecs for data that arrives as text: numbers, booleans and nulls the way spreadsheets, CSV exports and older systems write them, and records read from fixed-width lines, separated values and regular expression matches.
 
-# Install
+## Install
 
-`npm i io-ts-parser-types`
-
-**Note**. [`fp-ts`](https://github.com/gcanti/fp-ts) 2.16 or later and [`io-ts`](https://github.com/gcanti/io-ts) 2.2.20 or later are peer dependencies for `io-ts-parser-types`. It runs on Node.js 22 or later.
-
-# Usage
-
-## typeFromRegexp(regexp, codec)
-
-returns a codec that matches string with regexp and the validates all named capture groups with codec.
-
-### Example
-
-```ts
-const dataCodec = t.type({
-  prop: NumberFromString,
-  value: BooleanFromString,
-});
-
-const codec = typeFromRegexp(/p(?<prop>\d+)\/v(?<value>.+)/, dataCodec);
-expect(decode(codec, "p123/vtrue")).toEqual({
-  prop: 123,
-  value: true,
-});
+```bash
+npm i io-ts-parser-types
 ```
 
----
+[`fp-ts`](https://github.com/gcanti/fp-ts) 2.16 or later and [`io-ts`](https://github.com/gcanti/io-ts) 2.2.20 or later are peer dependencies. It runs on Node.js 22 or later, as a CommonJS or an ES module.
 
-Both following codecs accept the same parameters `schema` and `name`. The `name` is just a codec name. for Schema look for example
+Upgrading from 2.x? [UPGRADING.md](UPGRADING.md) lists what changed in 3.0 and what to do about it.
 
-## typeFromString(schema, name)
-
-returns a codec that extracts fields for the position in the string and returns an object. **encode returns the object with encoded fields**
-
-## codecTypeFromString(schema, name)
-
-returns a codec that extracts fields for the position in the string and returns an object. **encode returns the string with field values in respective positions**
-
-### Example
+## Example
 
 ```ts
-const schema = {
-  prop1: {
-    position: [1, 2],
-    codec: NumberFromString,
+import assert from "node:assert/strict";
+import {
+  booleanFrom,
+  codecTypeFromString,
+  decimalFrom,
+  integerFrom,
+  TrimmedString,
+} from "io-ts-parser-types";
+
+// a fixed-width line: id, name, price and whether it's for sale
+const Product = codecTypeFromString(
+  {
+    id: { position: [0, 4], codec: integerFrom() },
+    name: { position: [4, 14], codec: TrimmedString },
+    price: { position: [14, 22], codec: decimalFrom({ decimals: 2 }) },
+    forSale: {
+      position: [22, 23],
+      codec: booleanFrom({ true: "Y", false: "N" }),
+    },
   },
-  prop2: {
-    position: [5, 9],
-    codec: BooleanFromString,
-  },
-};
-const typeC = typeFromString(schema, "string to object");
-const codecTypeC = codecTypeFromString(schema, "string to object to string");
-
-const result = {
-  prop1: 2,
-  prop2: true,
-};
-
-expect(decode(typeC, "12345true78")).toEqual(result);
-expect(decode(codecTypeC, "12345true78")).toEqual(result);
-
-expect(typeC.encode(result)).toEqual({
-  prop1: "2",
-  prop2: "true",
-});
-expect(codecTypeC.encode(result)).toEqual(" 2   true");
-```
-
-**What fits a slot.** `codecTypeFromString` writes each encoded value into its `[start, end]` slice, padded with spaces: numbers right-aligned, everything else left-aligned. A value longer than its slice is cut to fit, and io-ts `encode` can't fail, so nothing tells you: `{ a: 12 }` with `position: [0, 1]` encodes as `"1"`, which decodes as `1`. Make each slice as wide as the longest value it holds.
-
----
-
-## typeFromSeparatedValues(separator, schema, name)
-
-- separator: string | RegExp
-
-returns a codec that extracts fields for the the string with values separated by `separator` and returns an object. **encode returns the object with encoded fields**
-
-## codecTypeFromSeparatedValues(separator, schema, name)
-
-- separator: string
-
-returns a codec that extracts fields for the the string with values separated by `separator` and returns an object. **encode returns the string with field values in respective positions**
-
-### Example
-
-```ts
-const schema = {
-  prop1: {
-    position: 1,
-    codec: NumberFromString,
-  },
-  prop2: {
-    position: 0,
-    codec: BooleanFromString,
-  },
-};
-const typeC = typeFromSeparatedValues("|", schema, "string to object");
-const codecTypeC = codecTypeFromSeparatedValues(
-  "|",
-  schema,
-  "string to object to string",
+  "Product",
 );
 
-const result = {
-  prop1: 2,
-  prop2: true,
+const product = Product.decode("  42Widget    1,299.00Y");
+assert.ok(product._tag === "Right");
+assert.equal(product.right.id, 42);
+assert.equal(product.right.name, "Widget");
+assert.equal(product.right.price.toFixed(2), "1299.00");
+assert.equal(product.right.forSale, true);
+```
+
+Every codec is an io-ts `Type`: decode returns an `Either`, and failures report through io-ts reporters such as `PathReporter`, with the input as each error's `value`. The examples use `decodeOrUndefined`, which returns the value or `undefined`.
+
+## Numbers
+
+| Codec                          | Decodes                                                                             | `is` accepts                                   | Encode returns            |
+| ------------------------------ | ----------------------------------------------------------------------------------- | ---------------------------------------------- | ------------------------- |
+| `integerFrom(options?, name?)` | a string to an integer that a number holds exactly (a safe integer)                 | safe integers                                  | the number                |
+| `floatFrom(options?, name?)`   | a string to a finite number, with an optional fraction and exponent                 | finite numbers                                 | the number                |
+| `decimalFrom(options, name?)`  | a string to a decimal.js `Decimal`, exactly, with at most `options.decimals` places | finite decimals with at most `decimals` places | a string with every digit |
+| `DecimalFromPercentString`     | a percentage to a fraction: `"58%"` to `0.58`                                       | finite numbers                                 | the number                |
+| `ZeroFromNull`                 | `null` to `0`, and nothing else                                                     | numbers                                        | the number                |
+
+The string, trimmed, must be the whole number: an optional sign, then digits written plainly (`1234`) or grouped in threes by commas (`1,234`). `floatFrom` and `decimalFrom` take a fraction (`1.5`, `1.`, `.5`), and `floatFrom` an exponent too (`1e3`). Anything else fails, `"12px"` and `"1,23"` included.
+
+The options of `integerFrom`, `floatFrom` and `decimalFrom`:
+
+- `regexp`: read the number from the first capturing group of this regular expression instead of from the whole string. Its `g` and `y` flags are ignored.
+- `name`: the codec's name. The second argument, when given, wins.
+- `decimals` (`decimalFrom` only, required): the most digits allowed after the point.
+- `decimalFrom` also takes decimal.js's [configuration](https://mikemcl.github.io/decimal.js/#constructor-properties), such as `precision` and `rounding`, for the decimals it decodes.
+
+```ts
+import assert from "node:assert/strict";
+import { PathReporter } from "io-ts/lib/PathReporter.js";
+import { decodeOrUndefined, floatFrom, integerFrom } from "io-ts-parser-types";
+
+const Integer = integerFrom();
+assert.equal(decodeOrUndefined(Integer, " 1,024 "), 1024);
+assert.equal(decodeOrUndefined(Integer, "12px"), undefined);
+assert.deepEqual(PathReporter.report(Integer.decode("1.5")), [
+  "cannot parse to an integer",
+]);
+
+const Float = floatFrom();
+assert.equal(decodeOrUndefined(Float, "-1.5e3"), -1500);
+
+// the number in the first group
+const Weight = floatFrom({ regexp: /([\d.,]+)\s*kg/ }, "Weight");
+assert.equal(decodeOrUndefined(Weight, "net 1,250.5 kg"), 1250.5);
+```
+
+`decimalFrom` keeps every digit, which a float can't:
+
+```ts
+import assert from "node:assert/strict";
+import { Decimal, decimalFrom, decodeOrUndefined } from "io-ts-parser-types";
+
+const Price = decimalFrom({ decimals: 2 });
+const price = decodeOrUndefined(Price, "1,234.50");
+assert.ok(price instanceof Decimal);
+assert.equal(price.toFixed(2), "1234.50");
+assert.equal(Price.encode(price.plus("0.01")), "1234.51");
+
+// more places than allowed
+assert.equal(decodeOrUndefined(Price, "0.125"), undefined);
+```
+
+`Decimal` is decimal.js's class, re-exported so that your code and the codecs share one copy.
+
+`DecimalFromPercentString` and `ZeroFromNull` encode one way: they return the number, not `"58%"` or `null`.
+
+```ts
+import assert from "node:assert/strict";
+import * as t from "io-ts";
+import {
+  DecimalFromPercentString,
+  decodeOrUndefined,
+  ZeroFromNull,
+} from "io-ts-parser-types";
+
+assert.equal(decodeOrUndefined(DecimalFromPercentString, "12.5 %"), 0.125);
+assert.equal(DecimalFromPercentString.encode(0.125), 0.125);
+
+// a count that a source leaves null when it's zero
+const Count = t.union([t.number, ZeroFromNull]);
+assert.equal(decodeOrUndefined(Count, null), 0);
+assert.equal(decodeOrUndefined(Count, 3), 3);
+```
+
+## Booleans and nulls
+
+`booleanFrom(options, name?)` decodes the values a source uses for true and false; `nullFrom(options, name?)` decodes the values it uses for "nothing". Both trim strings before they compare them with `===`, and lower-case them too when `caseSensitive` is `false`. Their encode returns the boolean or `null`: neither writes the source's values back.
+
+`booleanFrom` options:
+
+- `true`, `false`: the values that mean `true` and `false`. Give one or both. With both, decode accepts those two only; with one, anything else is the other boolean.
+- `strict`: with one value, fail on anything else instead. Default `false`.
+- `caseSensitive`: default `true`.
+
+`nullFrom` options:
+
+- `match`: the values that decode to `null`, besides `null` and `undefined`.
+- `caseSensitive`: default `true`.
+
+```ts
+import assert from "node:assert/strict";
+import { booleanFrom, decodeOrUndefined, nullFrom } from "io-ts-parser-types";
+
+const YesNo = booleanFrom({ true: "yes", false: "no", caseSensitive: false });
+assert.equal(decodeOrUndefined(YesNo, " Yes "), true);
+assert.equal(decodeOrUndefined(YesNo, "maybe"), undefined);
+
+// with one value, anything else is the other boolean...
+const Ticked = booleanFrom({ true: "x" });
+assert.equal(decodeOrUndefined(Ticked, ""), false);
+// ...unless strict
+const OnlyX = booleanFrom({ true: "x", strict: true });
+assert.equal(decodeOrUndefined(OnlyX, ""), undefined);
+
+const Missing = nullFrom({ match: ["", "N/A", "-"] });
+assert.equal(decodeOrUndefined(Missing, " N/A "), null);
+assert.equal(decodeOrUndefined(Missing, undefined), null);
+assert.equal(decodeOrUndefined(Missing, "0"), undefined);
+```
+
+## Strings
+
+`TrimmedString` decodes a string and trims it, and fails on anything else. Its `is` accepts only strings that are already trimmed.
+
+```ts
+import assert from "node:assert/strict";
+import { decodeOrUndefined, TrimmedString } from "io-ts-parser-types";
+
+assert.equal(decodeOrUndefined(TrimmedString, "  a b "), "a b");
+assert.equal(TrimmedString.is(" a "), false);
+```
+
+## Records from strings
+
+### Fixed-width: `typeFromString` and `codecTypeFromString`
+
+`typeFromString(schema, name)` reads each field from its `[start, end]` slice of a string, the arguments of `String.prototype.substring`, and decodes it with the field's codec. A slice past the end of the string is `""`. Its encode returns the record of encoded fields. `codecTypeFromString(schema, name)` reads the same way and encodes back to the string: numbers right-aligned in their slices, everything else left-aligned, padded with spaces.
+
+```ts
+import assert from "node:assert/strict";
+import { BooleanFromString, NumberFromString } from "io-ts-types";
+import {
+  codecTypeFromString,
+  decodeOrUndefined,
+  typeFromString,
+} from "io-ts-parser-types";
+
+const schema = {
+  id: { position: [1, 2], codec: NumberFromString },
+  active: { position: [5, 9], codec: BooleanFromString },
 };
+const Fields = typeFromString(schema, "Fields");
+const Line = codecTypeFromString(schema, "Line");
 
-expect(decode(typeC, "true|2")).toEqual(result);
-expect(decode(codecTypeC, "true|2")).toEqual(result);
-
-expect(typeC.encode(result)).toEqual({
-  prop1: "2",
-  prop2: "true",
+assert.deepEqual(decodeOrUndefined(Fields, "12345true78"), {
+  id: 2,
+  active: true,
 });
-expect(codecTypeC.encode(result)).toEqual("true|2");
+assert.deepEqual(decodeOrUndefined(Line, "12345true78"), {
+  id: 2,
+  active: true,
+});
+
+assert.deepEqual(Fields.encode({ id: 2, active: true }), {
+  id: "2",
+  active: "true",
+});
+assert.equal(Line.encode({ id: 2, active: true }), " 2   true");
+
+// the codecs keep the schema
+assert.equal(Line.props.id, NumberFromString);
+assert.deepEqual(Line.schema, { id: [1, 2], active: [5, 9] });
+```
+
+**What fits a slot.** `codecTypeFromString` cuts a value longer than its slice to fit, and io-ts `encode` can't fail, so nothing tells you: `{ a: 12 }` with `position: [0, 1]` encodes as `"1"`, which decodes as `1`. Make each slice as wide as the longest value it holds.
+
+A position that isn't `[start, end]` with `0 <= start <= end` throws a `TypeError` naming the field when the codec is built.
+
+### Separated values: `typeFromSeparatedValues` and `codecTypeFromSeparatedValues`
+
+`typeFromSeparatedValues(separator, schema, name)` splits a string by `separator`, a string or a regular expression, and decodes each field's column, counted from 0. A column past the last is `undefined`. Its encode returns the record of encoded fields. `codecTypeFromSeparatedValues(separator, schema, name)`, whose separator is a string, encodes back to the string, leaving the columns no field uses empty.
+
+```ts
+import assert from "node:assert/strict";
+import * as t from "io-ts";
+import { NumberFromString } from "io-ts-types";
+import {
+  codecTypeFromSeparatedValues,
+  decodeOrUndefined,
+  TrimmedString,
+  typeFromSeparatedValues,
+} from "io-ts-parser-types";
+
+const Loose = typeFromSeparatedValues(
+  /\s*;\s*/,
+  {
+    name: { position: 0, codec: TrimmedString },
+    age: { position: 2, codec: NumberFromString },
+  },
+  "Loose",
+);
+assert.deepEqual(decodeOrUndefined(Loose, "Ada ; London;36"), {
+  name: "Ada",
+  age: 36,
+});
+
+const Row = codecTypeFromSeparatedValues(
+  "|",
+  {
+    name: { position: 0, codec: t.string },
+    age: { position: 2, codec: NumberFromString },
+  },
+  "Row",
+);
+assert.deepEqual(decodeOrUndefined(Row, "Ada|London|36"), {
+  name: "Ada",
+  age: 36,
+});
+assert.equal(Row.encode({ name: "Ada", age: 36 }), "Ada||36");
 ```
 
 **Values must not contain the separator.** `codecTypeFromSeparatedValues` writes values as they are, with no quoting or escaping, and io-ts `encode` can't fail. A value that contains the separator splits into more columns: with `"|"`, `{ a: "x|y", b: "z" }` encodes as `"x|y|z"`, which decodes as `{ a: "x", b: "y" }`. A column no field uses is left empty.
 
----
+A position that isn't an integer from 0 throws a `TypeError` naming the field when the codec is built.
 
-## Number
+### Regular expressions: `typeFromRegexp`
 
-- **integerFrom(options)** - generic codec creation function for integer values
-- **decimalFrom(options)** - generic codec creation function for decimal values. It uses [decimal.js](http://mikemcl.github.io/decimal.js)
-- **floatFrom(options)** - generic codec creation function for float values
-  - regexp - optional, RegExp, matches string and returns **first** group as a number, ignores commas as a thousand separator
-  - name - optional, name of the codec
-- **ZeroFromNull** - returns `0` for `null`
-- **DecimalFromPercentString** - returns a percent value from string like e.g., 58% -> 0.58
+`typeFromRegexp(regexp, codec, name?)` matches a string with `regexp` and decodes the record of its named capturing groups with `codec`. Its `is` and encode are `codec`'s. The `g` and `y` flags are ignored, so one decode doesn't affect the next, and a regexp without a named group throws a `TypeError`.
 
-## Boolean
+```ts
+import assert from "node:assert/strict";
+import * as t from "io-ts";
+import { NumberFromString } from "io-ts-types";
+import { decodeOrUndefined, typeFromRegexp } from "io-ts-parser-types";
 
-- **booleanFrom(options)** - generic boolean codec creator function.
-  - **caseSensitive** - default: true,
-  - **true** - true value, **false** - false value
-  - **true** - true value, strict - optional, boolean, if set to true only true value matches
-  - **false** - false value, strict - optional, boolean, if set to true only false value matches
+const Size = typeFromRegexp(
+  /^(?<width>\d+)x(?<height>\d+)$/,
+  t.type({ width: NumberFromString, height: NumberFromString }),
+);
 
-## Null
+assert.deepEqual(decodeOrUndefined(Size, "640x480"), {
+  width: 640,
+  height: 480,
+});
+assert.equal(decodeOrUndefined(Size, "640 by 480"), undefined);
+```
 
-- **nullFrom(options)** - generic null codec creator function
-  - **match** - array of values to be valid as `null`
-  - caseSensitive - optional, default true, matches values from `match` exactly. If you want to treat strings from the `match` array as non case-sensitive set them to `false`
+### Records that depend on a field: `matchPartial`
 
-## String
+`matchPartial(match, cases, name?)` decodes the input with `match`, picks the first case whose selector accepts the result, and decodes the same input with that case's codec. It returns both results merged: records are spread, and strings are overlaid, the case's characters over the match's spaces. Each case is a `[selector, codec]` pair; decode fails with `does not match any case` when no selector accepts the value.
 
-- **TrimmedString** - validates that value is a string and trims white space.
+```ts
+import assert from "node:assert/strict";
+import * as t from "io-ts";
+import {
+  codecTypeFromString,
+  decodeOrUndefined,
+  integerFrom,
+  matchPartial,
+} from "io-ts-parser-types";
 
-License
+// the first character says what the rest of the line holds
+const kind = codecTypeFromString(
+  { kind: { position: [0, 1], codec: t.string } },
+  "Kind",
+);
+const amount = codecTypeFromString(
+  { amount: { position: [1, 6], codec: integerFrom() } },
+  "Amount",
+);
+const note = codecTypeFromString(
+  { note: { position: [1, 9], codec: t.string } },
+  "Note",
+);
+const Line = matchPartial(kind, [
+  [t.type({ kind: t.literal("A") }), amount],
+  [t.type({ kind: t.literal("N") }), note],
+]);
+
+assert.deepEqual(decodeOrUndefined(Line, "A  125"), { kind: "A", amount: 125 });
+assert.deepEqual(decodeOrUndefined(Line, "Nhello"), {
+  kind: "N",
+  note: "hello",
+});
+assert.equal(decodeOrUndefined(Line, "X"), undefined);
+assert.equal(Line.encode({ kind: "A", amount: 125 }), "A  125");
+```
+
+## Helpers
+
+- `decodeOrUndefined(codec, value)`: the decoded value, or `undefined` when decoding fails.
+- `decodeEncodeOrUndefined(codec, value)`: decodes and encodes again, which puts the input in the codec's output form; `undefined` when decoding fails.
+
+```ts
+import assert from "node:assert/strict";
+import { decimalFrom, decodeEncodeOrUndefined } from "io-ts-parser-types";
+
+const Amount = decimalFrom({ decimals: 2 });
+assert.equal(decodeEncodeOrUndefined(Amount, " 1,234.50 "), "1234.5");
+assert.equal(decodeEncodeOrUndefined(Amount, "1.234"), undefined);
+```
+
+`toLowerCaseIfString`, `mapToLowerCaseIfString` and `trimIfString` are internal helpers exported by mistake. They are deprecated and will be removed in 4.0.
+
+## API reference
+
+`npm run docs` generates an API reference into `docs/` from the JSDoc in `lib/`, with an example for every codec. [fp-ts-docs](https://github.com/velocityzen/fp-ts-docs) type-checks and runs the examples, and the tests type-check and run the ones in this README.
+
+## License
 
 [MIT](LICENSE)

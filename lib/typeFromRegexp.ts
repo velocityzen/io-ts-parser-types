@@ -1,10 +1,41 @@
+/**
+ * `typeFromRegexp`: a codec that reads a record from the named groups of a
+ * regular expression.
+ *
+ * @since 1.3.0
+ */
 import * as t from "io-ts";
 import { statelessRegExp } from "./helpers.js";
 
 /**
- * A codec that matches a string with `regexp` and validates the named
- * capturing groups with `codec`. It throws a `TypeError` when `regexp` has
- * no named group.
+ * A codec that matches a string with `regexp` and decodes the record of its
+ * named capturing groups with `codec`. A group that didn't take part in the
+ * match is `undefined`. Decode fails with "does not match the regular
+ * expression" when there's no match, and `codec`'s errors keep their path.
+ * `is` and encode are `codec`'s: encode returns what `codec` encodes, not a
+ * string.
+ *
+ * The `g` and `y` flags are ignored, so decodes don't depend on each other.
+ * It throws a `TypeError` when `regexp` has no named group.
+ *
+ * @example
+ * import * as t from "io-ts";
+ * import { NumberFromString } from "io-ts-types";
+ * import { decodeOrUndefined, typeFromRegexp } from "io-ts-parser-types";
+ *
+ * const Size = typeFromRegexp(
+ *   /^(?<width>\d+)x(?<height>\d+)$/,
+ *   t.type({ width: NumberFromString, height: NumberFromString }),
+ * );
+ *
+ * assert.deepStrictEqual(decodeOrUndefined(Size, "640x480"), {
+ *   width: 640,
+ *   height: 480,
+ * });
+ * assert.strictEqual(decodeOrUndefined(Size, "640 by 480"), undefined);
+ *
+ * @category combinators
+ * @since 1.3.0
  */
 export function typeFromRegexp<A, O>(
   regexp: RegExp,
