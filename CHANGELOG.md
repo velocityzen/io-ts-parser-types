@@ -16,7 +16,7 @@ This release has breaking changes, listed first. The [upgrade guide](https://git
 - `decimalFrom` encodes every digit, in plain notation (`toFixed()`). It used to round to the precision, 20 significant digits by default, and write exponents: `"12345678901234567890.12"` encoded as `"12345678901234567890"`, and `"0.00000001"` as `"1e-8"`.
 - `decimalFrom` throws a `TypeError` when `decimals` isn't a non-negative integer. `NaN` or a negative number used to make every decode pass or every decode fail.
 - `typeFromRegexp` throws a `TypeError` when its regexp has no named capturing group. Every decode used to fail instead.
-- `typeFromString`, `codecTypeFromString`, `typeFromSeparatedValues` and `codecTypeFromSeparatedValues` throw a `TypeError` naming the field when a position can't work: `[2]`, `[3, 1]`, `-1` or `1.5`. Such a schema used to decode garbage.
+- `typeFromString`, `codecTypeFromString`, `typeFromSeparatedValues` and `codecTypeFromSeparatedValues` throw a `TypeError` naming the field when a position can't work: `[2]`, `[3, 1]`, `-1`, `1.5`, `null` or `"1"`. Such a schema used to decode garbage, or throw an error that named no field. They also throw for a field named `__proto__`: assigning that name sets an object's prototype, so the field was silently left out.
 - The positional codecs' `schema` is a frozen copy, read-only in its type: `Readonly<Record<keyof P, readonly number[]>>` for fixed-width and `Readonly<Record<keyof P, number>>` for separated values.
 - `TrimmedString.is` accepts only strings that are already trimmed, the values decode returns. `TrimmedString.is(" a ")` was `true`.
 - `nullFrom` trims the strings in `match` as it trims its input. `match: [" N/A "]` used to match nothing.

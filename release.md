@@ -6,7 +6,7 @@ io-ts-parser-types 3.0.0 makes the number codecs strict and exact, fixes `floatF
 - Import from the package root: deep imports such as `io-ts-parser-types/build/lib/number` no longer resolve. CommonJS and ES modules are both shipped.
 - The number codecs read the whole field: `"12abc"`, `"1,5"` and `"1.2.3"` fail instead of decoding to 12, 15 and 1.2. Commas are allowed only between thousands, and integers beyond `Number.MAX_SAFE_INTEGER` fail.
 - `decimalFrom` reads plain notation only (no `NaN`, `Infinity`, exponents or hex) and encodes every digit: `"0.00000001"` encodes as itself, not `"1e-8"`.
-- Codecs that can't work throw a `TypeError` when built: a `typeFromRegexp` without named groups, a position that isn't `[start, end]` or a column index, `booleanFrom` without values, `decimalFrom` with bad `decimals`.
+- Codecs that can't work throw a `TypeError` when built: a `typeFromRegexp` without named groups, a position that isn't `[start, end]` or a column index, a field named `__proto__`, `booleanFrom` without values, `decimalFrom` with bad `decimals`.
 - `TrimmedString.is` accepts only trimmed strings, `nullFrom` trims its `match` values, and the positional codecs' `schema` is read-only.
 
 ## New

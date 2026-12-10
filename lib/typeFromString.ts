@@ -5,7 +5,7 @@
  * @since 1.0.0
  */
 import * as t from "io-ts";
-import { FieldValue, fieldsOf, withSchema } from "./helpers.js";
+import { FieldValue, fieldsOf, showPosition, withSchema } from "./helpers.js";
 
 /**
  * Where a field is in the string: `[start, end]`, the arguments of
@@ -71,21 +71,28 @@ interface Slot {
 }
 
 function slotsOf(propsSchema: PropsFromString, fn: string) {
-  const { schema, props, names } = fieldsOf(propsSchema, (name, position) => {
-    const [start, end] = position;
-    if (
-      position.length !== 2 ||
-      !Number.isSafeInteger(start) ||
-      !Number.isSafeInteger(end) ||
-      start < 0 ||
-      start > end
-    ) {
-      throw new TypeError(
-        `${fn}: field "${name}" has position ${JSON.stringify(position)}, expected [start, end] with 0 <= start <= end`,
-      );
-    }
-    return Object.freeze([start, end]);
-  });
+  const { schema, props, names } = fieldsOf(
+    propsSchema,
+    fn,
+    (name, position) => {
+      // positions come from JavaScript too: check the type before reading
+      const slot: unknown = position;
+      const [start, end] = Array.isArray(slot) ? (slot as unknown[]) : [];
+      if (
+        !Array.isArray(position) ||
+        position.length !== 2 ||
+        !Number.isSafeInteger(start) ||
+        !Number.isSafeInteger(end) ||
+        (start as number) < 0 ||
+        (start as number) > (end as number)
+      ) {
+        throw new TypeError(
+          `${fn}: field "${name}" has position ${showPosition(position)}, expected [start, end] with 0 <= start <= end`,
+        );
+      }
+      return Object.freeze([start as number, end as number]);
+    },
+  );
 
   const slots: Slot[] = names.map((name) => ({
     name,
@@ -119,7 +126,7 @@ function decodeWith(typeCodec: t.Mixed, slots: readonly Slot[]) {
  *
  * The codec's `props` are the fields' codecs, and its `schema` their
  * positions. It throws a `TypeError` naming the field when a position isn't
- * `[start, end]` with `0 <= start <= end`.
+ * `[start, end]` with `0 <= start <= end`, or a field is named `__proto__`.
  *
  * @example
  * import { BooleanFromString, NumberFromString } from "io-ts-types";

@@ -220,7 +220,7 @@ assert.deepEqual(Line.schema, { id: [1, 2], active: [5, 9] });
 
 **What fits a slot.** `codecTypeFromString` cuts a value longer than its slice to fit, and io-ts `encode` can't fail, so nothing tells you: `{ a: 12 }` with `position: [0, 1]` encodes as `"1"`, which decodes as `1`. Make each slice as wide as the longest value it holds.
 
-A position that isn't `[start, end]` with `0 <= start <= end` throws a `TypeError` naming the field when the codec is built.
+A position that isn't `[start, end]` with `0 <= start <= end`, or a field named `__proto__` (assigning it sets an object's prototype, so the field would vanish), throws a `TypeError` naming the field when the codec is built.
 
 ### Separated values: `typeFromSeparatedValues` and `codecTypeFromSeparatedValues`
 
@@ -267,7 +267,7 @@ assert.equal(Row.encode({ name: "Ada", age: 36 }), "Ada||36");
 
 **Values must not contain the separator.** `codecTypeFromSeparatedValues` writes values as they are, with no quoting or escaping, and io-ts `encode` can't fail. A value that contains the separator splits into more columns: with `"|"`, `{ a: "x|y", b: "z" }` encodes as `"x|y|z"`, which decodes as `{ a: "x", b: "y" }`. A column no field uses is left empty.
 
-A position that isn't an integer from 0 throws a `TypeError` naming the field when the codec is built.
+A position that isn't an integer from 0, or a field named `__proto__`, throws a `TypeError` naming the field when the codec is built.
 
 ### Regular expressions: `typeFromRegexp`
 

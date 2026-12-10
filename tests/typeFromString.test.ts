@@ -164,6 +164,45 @@ describe("fixed-width schema", () => {
     ).toEqual({ a: "" });
   });
 
+  test("a position of another type is refused with the field's name", () => {
+    // what JavaScript callers can pass, past the types
+    const cases: [unknown, string][] = [
+      [5, "5"],
+      [null, "null"],
+      [undefined, "undefined"],
+      [{}, "an object"],
+      ["01", '"01"'],
+      [[1n, 2], "[1n,2]"],
+      [[Number.NaN, 1], "[NaN,1]"],
+    ];
+    for (const [position, shown] of cases) {
+      for (const build of [typeFromString, codecTypeFromString]) {
+        expect(() =>
+          build({ a: { position, codec: t.string } } as never, "X"),
+        ).toThrow(
+          new TypeError(
+            `${build.name}: field "a" has position ${shown}, expected [start, end] with 0 <= start <= end`,
+          ),
+        );
+      }
+    }
+  });
+
+  test("a field named __proto__ is refused, since assigning it sets the prototype", () => {
+    // an object literal's computed key makes an own property, as JSON.parse does
+    const schema = {
+      ["__proto__"]: { position: [0, 1], codec: t.string },
+      length: { position: [1, 2], codec: t.string },
+    };
+    for (const build of [typeFromString, codecTypeFromString]) {
+      expect(() => build(schema, "X")).toThrow(
+        new TypeError(
+          `${build.name}: field "__proto__" can't be read or written, since assigning it sets an object's prototype`,
+        ),
+      );
+    }
+  });
+
   test("decode fails on anything but a string", () => {
     expect(decode(typeFromString(schema, "T"), 12345)).toBeUndefined();
     expect(decode(codecTypeFromString(schema, "C"), null)).toBeUndefined();

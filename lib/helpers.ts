@@ -18,14 +18,44 @@ export interface Fields<Position> {
   names: readonly string[];
 }
 
+/**
+ * A position as a schema error shows it, whatever its type: strings
+ * quoted, bigints with their `n`, arrays element by element.
+ */
+export function showPosition(position: unknown): string {
+  if (Array.isArray(position)) {
+    return `[${position.map(showPosition).join(",")}]`;
+  }
+  switch (typeof position) {
+    case "string":
+      return JSON.stringify(position);
+    case "bigint":
+      return `${String(position)}n`;
+    case "object":
+      return position === null ? "null" : "an object";
+    case "function":
+      return "a function";
+    default:
+      return String(position);
+  }
+}
+
 export function fieldsOf<Position>(
   propsSchema: Record<string, FieldSchema<Position>>,
+  fn: string,
   toPosition: (name: string, position: Position) => Position,
 ): Fields<Position> {
   const schema: Record<string, Position> = {};
   const props: t.Props = {};
   const names = Object.keys(propsSchema).sort();
   for (const name of names) {
+    // assigning __proto__ sets the prototype, and io-ts records write
+    // their values by assignment: the field would vanish
+    if (name === "__proto__") {
+      throw new TypeError(
+        `${fn}: field "__proto__" can't be read or written, since assigning it sets an object's prototype`,
+      );
+    }
     const { position, codec } = propsSchema[name];
     schema[name] = toPosition(name, position);
     props[name] = codec;

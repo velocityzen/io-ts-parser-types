@@ -92,6 +92,7 @@ These used to build a codec that failed every decode, or decoded garbage. They n
 - `typeFromRegexp` with a regexp that has no named capturing group. Name the groups: `/(?<width>\d+)x(?<height>\d+)/`.
 - `typeFromString` and `codecTypeFromString` with a position that isn't `[start, end]` with `0 <= start <= end`, such as `[2]` or `[3, 1]`.
 - `typeFromSeparatedValues` and `codecTypeFromSeparatedValues` with a position that isn't an integer from 0, such as `-1` or `1.5`.
+- The four positional codecs with a field named `__proto__`. Assigning that name sets an object's prototype, so the field was silently left out, and a field named `length` beside it threw an error naming neither. Rename the field and map it back after decoding.
 - `booleanFrom` with options that have neither a `true` nor a `false` value.
 - `decimalFrom` with `decimals` that isn't a non-negative integer.
 

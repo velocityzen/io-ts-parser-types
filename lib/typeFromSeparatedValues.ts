@@ -5,7 +5,7 @@
  * @since 2.4.0
  */
 import * as t from "io-ts";
-import { FieldValue, fieldsOf, withSchema } from "./helpers.js";
+import { FieldValue, fieldsOf, showPosition, withSchema } from "./helpers.js";
 
 /**
  * The `schema` a separated-values codec carries: the column of each field,
@@ -67,14 +67,18 @@ interface Column {
 }
 
 function columnsOf(propsSchema: PropsFromSeparatedValues, fn: string) {
-  const { schema, props, names } = fieldsOf(propsSchema, (name, position) => {
-    if (!Number.isSafeInteger(position) || position < 0) {
-      throw new TypeError(
-        `${fn}: field "${name}" has position ${String(position)}, expected a column index, an integer from 0`,
-      );
-    }
-    return position;
-  });
+  const { schema, props, names } = fieldsOf(
+    propsSchema,
+    fn,
+    (name, position) => {
+      if (!Number.isSafeInteger(position) || position < 0) {
+        throw new TypeError(
+          `${fn}: field "${name}" has position ${showPosition(position)}, expected a column index, an integer from 0`,
+        );
+      }
+      return position;
+    },
+  );
 
   const columns: Column[] = names.map((name) => ({
     name,
@@ -122,7 +126,7 @@ function decodeWith(
  *
  * The codec's `props` are the fields' codecs, and its `schema` their
  * columns. It throws a `TypeError` naming the field when a position isn't an
- * integer from 0.
+ * integer from 0, or a field is named `__proto__`.
  *
  * @example
  * import { NumberFromString } from "io-ts-types";
