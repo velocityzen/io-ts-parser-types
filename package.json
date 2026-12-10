@@ -1,6 +1,6 @@
 {
   "name": "io-ts-parser-types",
-  "version": "2.6.0",
+  "version": "3.0.0",
   "description": "io-ts types for making parsers",
   "type": "commonjs",
   "main": "build/cjs/index.js",
