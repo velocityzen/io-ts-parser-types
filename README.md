@@ -9,7 +9,7 @@ io-ts codec types for parsing data
 
 `npm i io-ts-parser-types`
 
-**Note**. [`fp-ts`](https://github.com/gcanti/fp-ts) and [`io-ts`](https://github.com/gcanti/io-ts) are peer dependencies for `io-ts-parser-types`
+**Note**. [`fp-ts`](https://github.com/gcanti/fp-ts) 2.16 or later and [`io-ts`](https://github.com/gcanti/io-ts) 2.2.20 or later are peer dependencies for `io-ts-parser-types`. It runs on Node.js 22 or later.
 
 # Usage
 
