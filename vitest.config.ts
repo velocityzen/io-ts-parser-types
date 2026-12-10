@@ -1,5 +1,7 @@
 import { defineConfig } from "vitest/config";
 
+const nightly = process.env.PROPERTY_TESTS === "nightly";
+
 export default defineConfig({
   test: {
     coverage: {
@@ -18,6 +20,17 @@ export default defineConfig({
         test: {
           name: "unit",
           include: ["tests/*.test.ts"],
+        },
+      },
+      {
+        extends: true,
+        test: {
+          name: "properties",
+          include: ["tests/properties/**/*.test.ts"],
+          setupFiles: ["tests/properties/setup.ts"],
+          // Hegel runs every case of a property inside one test
+          testTimeout: nightly ? 1_800_000 : 120_000,
+          typecheck: { enabled: false },
         },
       },
     ],
