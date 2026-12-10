@@ -348,6 +348,16 @@ assert.equal(decodeEncodeOrUndefined(Amount, "1.234"), undefined);
 
 `toLowerCaseIfString`, `mapToLowerCaseIfString` and `trimIfString` are internal helpers exported by mistake. They are deprecated and will be removed in 4.0.
 
+## Performance
+
+Build a codec once and reuse it: `decimalFrom` and the record codecs do their setup when they are built, about 1 µs, and none of it again on decode.
+
+On Node 26, a number codec decodes in 25 to 75 ns, about what `Number` and a regular expression take, and `booleanFrom`, `nullFrom` and `TrimmedString` in about 10 ns. `decimalFrom` takes about 220 ns, most of it decimal.js's constructor. A record codec costs what its fields' codecs cost, plus about 300 ns for 8 fields: an 8-field fixed-width or comma-separated line decodes in about 0.6 µs and encodes in 0.2 to 0.3 µs.
+
+Time grows in proportion to the input: the length of a number, the width of a line and the number of fields. The number grammar can't backtrack, so a long near miss fails as fast as it is read. The separated-values decoders split a line only as far as the last column they read, so a wide line costs no more than a narrow one.
+
+`npm run bench` times decode, encode and `is` for every codec; `npm run bench:scaling` checks that time grows no faster than the input, and fails when it does.
+
 ## API reference
 
 `npm run docs` generates an API reference into `docs/` from the JSDoc in `lib/`, with an example for every codec. [fp-ts-docs](https://github.com/velocityzen/fp-ts-docs) type-checks and runs the examples, and the tests type-check and run the ones in this README.
