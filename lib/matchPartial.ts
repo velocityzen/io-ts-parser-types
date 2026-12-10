@@ -26,12 +26,15 @@ export function matchPartial<P extends [Mixed, Mixed][], A, O = A, I = unknown>(
 
   const codec = new Type<A, O, I>(
     name,
+    // what decode returns: a value of `match` that a case selects, and
+    // that the selected case's codec accepts
     (u): u is A => {
       if (!match.is(u)) {
         return false;
       }
 
-      return caseCodecs.some((c) => c.is(u));
+      const index = caseCodecs.findIndex((c) => c.is(u));
+      return index !== -1 && matchCodecs[index].is(u);
     },
 
     (u, c) =>
@@ -61,5 +64,5 @@ export function matchPartial<P extends [Mixed, Mixed][], A, O = A, I = unknown>(
     },
   );
 
-  return codec as MatchPartialC<P, A, O, I>;
+  return codec;
 }
