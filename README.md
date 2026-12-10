@@ -265,7 +265,7 @@ assert.deepEqual(decodeOrUndefined(Row, "Ada|London|36"), {
 assert.equal(Row.encode({ name: "Ada", age: 36 }), "Ada||36");
 ```
 
-**Values must not contain the separator.** `codecTypeFromSeparatedValues` writes values as they are, with no quoting or escaping, and io-ts `encode` can't fail. A value that contains the separator splits into more columns: with `"|"`, `{ a: "x|y", b: "z" }` encodes as `"x|y|z"`, which decodes as `{ a: "x", b: "y" }`. A column no field uses is left empty.
+**Values must not contain the separator.** `codecTypeFromSeparatedValues` writes values as they are, with no quoting or escaping, and io-ts `encode` can't fail. A value that contains the separator splits into more columns: with `"|"`, `{ a: "x|y", b: "z" }` encodes as `"x|y|z"`, which decodes as `{ a: "x", b: "y" }`. A separator that overlaps itself, such as `"::"` or `"aba"`, also splits a value that ends where another copy of it would start, `":"` for `"::"` and `"ab"` for `"aba"`: with `"::"`, `{ a: ":", b: "z" }` encodes as `":::z"`, which decodes as `{ a: "", b: ":z" }`. An empty separator splits every value into its characters. A column no field uses is left empty.
 
 A position that isn't an integer from 0, or a field named `__proto__`, throws a `TypeError` naming the field when the codec is built.
 

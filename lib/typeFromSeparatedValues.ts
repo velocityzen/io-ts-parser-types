@@ -184,7 +184,9 @@ export function typeFromSeparatedValues<P extends PropsFromSeparatedValues>(
  *
  * Values are written as they are, with no quoting or escaping, and since
  * io-ts encode can't fail, nothing reports a value that contains the
- * separator: it splits into more columns when decoded.
+ * separator: it splits into more columns when decoded. So does a value that
+ * ends where another copy of a separator that overlaps itself would start,
+ * such as `":"` before `"::"`.
  *
  * @example
  * import { NumberFromString } from "io-ts-types";
