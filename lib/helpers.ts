@@ -1,47 +1,57 @@
 import * as E from "fp-ts/lib/Either.js";
-import { pipe } from "fp-ts/lib/function.js";
-import * as R from "fp-ts/lib/Record.js";
-import * as A from "fp-ts/lib/Array.js";
 import * as t from "io-ts";
 
 import { Type, UnknownRecord, string } from "io-ts";
 
-interface TypeDefinition<P> {
-  schema: Record<string, P>;
-  props: t.Props;
+/** A field of a positional schema: where it is, and how to read it. */
+export interface FieldSchema<Position> {
+  position: Position;
+  codec: t.Mixed;
 }
 
-export function getTypeDefinition<
-  /* eslint-disable-next-line @typescript-eslint/no-unnecessary-type-parameters */
-  S extends Record<
-    string,
-    {
-      position: P;
-      codec: t.Mixed;
-    }
-  >,
-  P,
->(propsSchema: S): TypeDefinition<P> {
-  const definition: TypeDefinition<P> = { schema: {}, props: {} };
-  return pipe(
-    propsSchema,
-    R.toEntries,
-    A.reduce(definition, (defs, [key, { position, codec }]) => {
-      defs.schema[key] = position;
-      defs.props[key] = codec;
-      return defs;
-    }),
-  );
+/** The fields of a positional schema, split once when a codec is built. */
+export interface Fields<Position> {
+  /** each field's position, frozen */
+  schema: Readonly<Record<string, Position>>;
+  /** each field's codec, for t.type */
+  props: t.Props;
+  /** the field names, sorted: the order fields are read and written in */
+  names: readonly string[];
+}
+
+export function fieldsOf<Position>(
+  propsSchema: Record<string, FieldSchema<Position>>,
+  toPosition: (name: string, position: Position) => Position,
+): Fields<Position> {
+  const schema: Record<string, Position> = {};
+  const props: t.Props = {};
+  const names = Object.keys(propsSchema).sort();
+  for (const name of names) {
+    const { position, codec } = propsSchema[name];
+    schema[name] = toPosition(name, position);
+    props[name] = codec;
+  }
+
+  return { schema: Object.freeze(schema), props, names };
+}
+
+/**
+ * Attaches the schema to a codec, read-only, for logging and debugging.
+ */
+export function withSchema<C extends object, S>(
+  codec: C,
+  schema: S,
+): C & { readonly schema: S } {
+  return Object.defineProperty(codec, "schema", {
+    value: schema,
+    writable: false,
+  }) as C & { readonly schema: S };
 }
 
 /**
  * What a field of a positional format encodes to: written with `String()`.
  */
 export type FieldValue = string | number | boolean | bigint | null | undefined;
-
-export function emptyRecord(): Record<string, string> {
-  return {};
-}
 
 /**
  * returns value if succeed and undefined otherwise

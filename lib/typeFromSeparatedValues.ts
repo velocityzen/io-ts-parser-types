@@ -1,13 +1,8 @@
-import { flow, pipe } from "fp-ts/lib/function.js";
-import * as R from "fp-ts/lib/Record.js";
-import * as S from "fp-ts/lib/string.js";
-import * as E from "fp-ts/lib/Either.js";
-import * as RNEA from "fp-ts/lib/ReadonlyNonEmptyArray.js";
-import * as A from "fp-ts/lib/Array.js";
 import * as t from "io-ts";
-import { emptyRecord, FieldValue, getTypeDefinition } from "./helpers.js";
+import { FieldValue, fieldsOf, withSchema } from "./helpers.js";
 
-export type FromSeparatedValuesSchema<P> = Record<keyof P, number>;
+/** The column of each field, counted from 0. */
+export type FromSeparatedValuesSchema<P> = Readonly<Record<keyof P, number>>;
 
 export type PropsFromSeparatedValues = Record<
   string,
@@ -19,62 +14,95 @@ export type PropsFromSeparatedValues = Record<
 
 export type TypeCFromSeparatedValues<P extends PropsFromSeparatedValues> =
   t.InterfaceType<
-    P,
+    { [K in keyof P]: P[K]["codec"] },
     { [K in keyof P]: t.TypeOf<P[K]["codec"]> },
     { [K in keyof P]: t.OutputOf<P[K]["codec"]> }
-  > & { schema: FromSeparatedValuesSchema<P> };
+  > & { readonly schema: FromSeparatedValuesSchema<P> };
 
+export type CodecTypeCFromSeparatedValues<P extends PropsFromSeparatedValues> =
+  t.InterfaceType<
+    { [K in keyof P]: P[K]["codec"] },
+    { [K in keyof P]: t.TypeOf<P[K]["codec"]> },
+    string
+  > & {
+    readonly schema: FromSeparatedValuesSchema<P>;
+  };
+
+interface Column {
+  name: string;
+  position: number;
+}
+
+function columnsOf(propsSchema: PropsFromSeparatedValues, fn: string) {
+  const { schema, props, names } = fieldsOf(propsSchema, (name, position) => {
+    if (!Number.isSafeInteger(position) || position < 0) {
+      throw new TypeError(
+        `${fn}: field "${name}" has position ${String(position)}, expected a column index, an integer from 0`,
+      );
+    }
+    return position;
+  });
+
+  const columns: Column[] = names.map((name) => ({
+    name,
+    position: schema[name],
+  }));
+
+  return { schema, props, columns };
+}
+
+function decodeWith(
+  typeCodec: t.Mixed,
+  separator: string | RegExp,
+  columns: readonly Column[],
+) {
+  return (u: unknown, c: t.Context) => {
+    if (typeof u !== "string") {
+      return t.failure(u, c);
+    }
+
+    const values = u.split(separator);
+    const record: Record<string, string | undefined> = {};
+    for (const { name, position } of columns) {
+      // "".split("") is [], where every other split has a first value
+      record[name] = values.length === 0 ? [u][position] : values[position];
+    }
+
+    return typeCodec.validate(record, c);
+  };
+}
+
+/**
+ * A codec that splits a string by `separator` and reads each field from its
+ * column. Encode returns the object of encoded fields.
+ */
 export function typeFromSeparatedValues<P extends PropsFromSeparatedValues>(
   separator: string | RegExp,
   propsSchema: P,
   name: string,
 ): TypeCFromSeparatedValues<P> {
-  const { schema, props } = getTypeDefinition<P, number>(propsSchema);
-
+  const { schema, props, columns } = columnsOf(
+    propsSchema,
+    "typeFromSeparatedValues",
+  );
   const typeCodec = t.type(props);
-  const interfaceType = new t.InterfaceType(
+  const codec = new t.InterfaceType(
     name,
     typeCodec.is,
-    (u, c) =>
-      pipe(
-        t.string.validate(u, c),
-        E.map(S.split(separator)),
-        E.map(toRecordWith(schema)),
-        E.flatMap((r) => typeCodec.validate(r, c)),
-      ),
+    decodeWith(typeCodec, separator, columns),
     typeCodec.encode,
     props,
   );
 
-  // typescript type inheretance got confused
-  const codec = interfaceType as unknown as TypeCFromSeparatedValues<P>;
-  // keep schema for loging and debugging
-  Object.defineProperty(codec, "schema", {
-    value: schema,
-    writable: false,
-  });
-
-  return codec;
+  return withSchema(codec, schema) as unknown as TypeCFromSeparatedValues<P>;
 }
 
-function toRecordWith<P>(schema: FromSeparatedValuesSchema<P>) {
-  return (arr: RNEA.ReadonlyNonEmptyArray<string>) =>
-    pipe(
-      schema,
-      R.toEntries,
-      A.reduce(emptyRecord(), (record, [name, position]) => {
-        const fieldValue = arr[position];
-        record[name] = fieldValue;
-        return record;
-      }),
-    );
-}
-
-export type CodecTypeCFromSeparatedValues<P extends PropsFromSeparatedValues> =
-  t.InterfaceType<P, { [K in keyof P]: t.TypeOf<P[K]["codec"]> }, string> & {
-    readonly schema: FromSeparatedValuesSchema<P>;
-  };
-
+/**
+ * A codec that splits a string by `separator` and reads each field from its
+ * column, and encodes back to a string with each field in its column. A
+ * column no field uses is empty. Values are written as they are, so a value
+ * that contains the separator splits into more columns.
+ */
 export function codecTypeFromSeparatedValues<
   P extends PropsFromSeparatedValues,
 >(
@@ -82,48 +110,37 @@ export function codecTypeFromSeparatedValues<
   propsSchema: P,
   name: string,
 ): CodecTypeCFromSeparatedValues<P> {
-  const { schema, props } = getTypeDefinition<P, number>(propsSchema);
-  const encodeSchema = pipe(
-    schema,
-    R.toEntries,
-    A.reduce([] as string[], (s, [key, position]) => {
-      s[position] = key;
-      return s;
-    }),
+  const { schema, props, columns } = columnsOf(
+    propsSchema,
+    "codecTypeFromSeparatedValues",
   );
-
   const typeCodec = t.type(props);
-  const interfaceType = new t.InterfaceType(
+  const encodeFields = toStringWith(separator, columns);
+  const codec = new t.InterfaceType(
     name,
     typeCodec.is,
-    (u, c) =>
-      pipe(
-        t.string.validate(u, c),
-        E.map(S.split(separator)),
-        E.map(toRecordWith(schema)),
-        E.flatMap((r) => typeCodec.validate(r, c)),
-      ),
-    flow(typeCodec.encode, toStringWith(separator, encodeSchema)),
+    decodeWith(typeCodec, separator, columns),
+    (a: t.TypeOf<typeof typeCodec>) => encodeFields(typeCodec.encode(a)),
     props,
   );
 
-  // typescript type inheretance got confused
-  const codec = interfaceType as unknown as CodecTypeCFromSeparatedValues<P>;
-  // keep schema for loging and debugging
-  Object.defineProperty(codec, "schema", {
-    value: schema,
-    writable: false,
-  });
-
-  return codec;
+  return withSchema(
+    codec,
+    schema,
+  ) as unknown as CodecTypeCFromSeparatedValues<P>;
 }
 
-function toStringWith(separator: string, schema: string[]) {
-  // a field codec's output can be any value: write it as a string
-  return (r: Record<string, FieldValue>): string =>
-    pipe(
-      schema,
-      A.map((key) => String(r[key] ?? "")),
-      A.intercalate(S.Monoid)(separator),
-    );
+function toStringWith(separator: string, columns: readonly Column[]) {
+  // the field written in each column, in column order; the last field
+  // wins when two share a column
+  const byColumn: (string | undefined)[] = [];
+  for (const { name, position } of columns) {
+    byColumn[position] = name;
+  }
+  const names = Array.from(byColumn);
+
+  return (fields: Record<string, FieldValue>): string =>
+    names
+      .map((name) => (name === undefined ? "" : String(fields[name] ?? "")))
+      .join(separator);
 }
