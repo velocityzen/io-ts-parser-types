@@ -293,7 +293,7 @@ assert.equal(decodeOrUndefined(Size, "640 by 480"), undefined);
 
 ### Records that depend on a field: `matchPartial`
 
-`matchPartial(match, cases, name?)` decodes the input with `match`, picks the first case whose selector accepts the result, and decodes the same input with that case's codec. It returns both results merged: records are spread, and strings are overlaid, the case's characters over the match's spaces. Each case is a `[selector, codec]` pair; decode fails with `does not match any case` when no selector accepts the value.
+`matchPartial(match, cases, name?)` decodes the input with `match`, picks the first case whose selector accepts the result, and decodes the same input with that case's codec. It returns both results merged: records are spread, and strings are overlaid, the case's characters over the match's spaces, place by place in UTF-16 code units as positions count them. Each case is a `[selector, codec]` pair; decode fails with `does not match any case` when no selector accepts the value.
 
 ```ts
 import assert from "node:assert/strict";

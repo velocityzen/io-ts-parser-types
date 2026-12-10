@@ -14,6 +14,9 @@ describe("mergeAll", () => {
   test("overlays strings, the second's characters over the first's spaces", () => {
     expect(mergeAll("1   5", "  3")).toBe("1 3 5");
     expect(mergeAll("12", "    5")).toBe("12  5");
+    // places are UTF-16 code units, as fixed-width positions count them
+    expect(mergeAll("𐀀  ", "   1")).toBe("𐀀 1");
+    expect(mergeAll("  ", "𐀀7")).toBe("𐀀7");
   });
 
   test("gives the second value when either one is not a record or string", () => {

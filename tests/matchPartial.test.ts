@@ -105,6 +105,27 @@ describe("matchPartial", () => {
     ).toEqual("2    true");
   });
 
+  test("encode keeps each field in place after a character outside the BMP", () => {
+    // "𐀀" is one code point but two UTF-16 units, as positions count
+    const astral = matchPartial(
+      codecTypeFromString(
+        { kind: { position: [0, 2], codec: t.string } },
+        "Kind",
+      ),
+      [
+        [
+          t.type({ kind: t.literal("𐀀") }),
+          codecTypeFromString(
+            { rest: { position: [2, 4], codec: t.string } },
+            "Rest",
+          ),
+        ],
+      ],
+    );
+    expect(decode(astral, "𐀀ab")).toEqual({ kind: "𐀀", rest: "ab" });
+    expect(astral.encode({ kind: "𐀀", rest: "ab" })).toBe("𐀀ab");
+  });
+
   test("encode writes only the match when no case matches", () => {
     expect(codec.encode({ case: 3 } as never)).toEqual("3");
   });

@@ -83,18 +83,19 @@ export function withSchema<C extends object, S>(
 export type FieldValue = string | number | boolean | bigint | null | undefined;
 
 /**
- * returns value if succeed and undefined otherwise
- **/
+ * Overlays two fixed-width lines: each place takes `first`'s character
+ * unless it is a space or past `first`'s end. Places are UTF-16 code units,
+ * as the positions count them, so a character outside the BMP takes two.
+ */
 function mergeStrings(first: string, second: string): string {
-  return Array.from(second)
-    .reduce((res, letter, index) => {
-      if (!res[index] || res[index] === " ") {
-        res[index] = letter;
-      }
-
-      return res;
-    }, Array.from(first))
-    .join("");
+  let merged = "";
+  const length = Math.max(first.length, second.length);
+  for (let index = 0; index < length; index += 1) {
+    // past its end, first is blank
+    const kept = index < first.length ? first[index] : " ";
+    merged += kept === " " && index < second.length ? second[index] : kept;
+  }
+  return merged;
 }
 
 export function mergeAll<A, B>(first: A, second: B): B | (A & B) {
