@@ -67,13 +67,16 @@ export interface NumberFromOptions {
 /**
  *  generic codec creation function for integer values
  *  @param {RegExp} [regexp] - optional, RegExp, matches string and returns **first** group as a number, ignores commas as a thousand separator
- *  @param {string} [name] - optional, name of the codec
+ *  @param {string} [name] - optional, name of the codec; also accepted as `options.name`
  **/
-export function integerFrom(options?: NumberFromOptions) {
+export function integerFrom(
+  options?: NumberFromOptions,
+  name = options?.name ?? "IntegerFromString",
+) {
   const regexp = options?.regexp && statelessRegExp(options.regexp);
 
   return new t.Type<number, number, unknown>(
-    options?.name ?? "IntegerFromString",
+    name,
     Number.isSafeInteger as (u: unknown) => u is number,
     (u, c) => {
       const text = readNumberText(u, c, regexp);
@@ -97,13 +100,16 @@ export function integerFrom(options?: NumberFromOptions) {
 /**
  *  generic codec creation function for float values
  *  @param {RegExp} [regexp] - optional, RegExp, matches string and returns **first** group as a number, ignores commas as a thousand separator
- *  @param {string} [name] - optional, name of the codec
+ *  @param {string} [name] - optional, name of the codec; also accepted as `options.name`
  **/
-export function floatFrom(options?: NumberFromOptions) {
+export function floatFrom(
+  options?: NumberFromOptions,
+  name = options?.name ?? "FloatFromString",
+) {
   const regexp = options?.regexp && statelessRegExp(options.regexp);
 
   return new t.Type<number, number, unknown>(
-    options?.name ?? "FloatFromString",
+    name,
     isFiniteNumber,
     (u, c) => {
       const text = readNumberText(u, c, regexp);
@@ -132,7 +138,7 @@ export interface DecimalFromOptions extends Decimal.Config, NumberFromOptions {
  *  generic codec creation function for decimal values
  *  @param {intger} decimals - max number of decimal digits to allow
  *  @param {RegExp} [regexp] - RegExp, matches string and returns **first** group as a number, ignores commas as a thousand separator
- *  @param {string} [name] - name of the codec
+ *  @param {string} [name] - name of the codec; also accepted as `options.name`
  *  @param [precision] - The maximum number of significant digits of the result of an operation.
  *  @param [rounding] - The default rounding mode used when rounding the result of an operation to precision significant digits
  *  @param [minE] - The negative exponent limit, i.e. the exponent value below which underflow to zero occurs.
@@ -143,7 +149,10 @@ export interface DecimalFromOptions extends Decimal.Config, NumberFromOptions {
  *  @param [crypto] - The value that determines whether cryptographically-secure pseudo-random number generation is used.
  *  for more info http://mikemcl.github.io/decimal.js/#constructor-properties
  **/
-export function decimalFrom(options: DecimalFromOptions) {
+export function decimalFrom(
+  options: DecimalFromOptions,
+  name = options.name ?? "DecimalFromString",
+) {
   const { decimals } = options;
   if (!Number.isSafeInteger(decimals) || decimals < 0) {
     throw new TypeError(
@@ -162,7 +171,7 @@ export function decimalFrom(options: DecimalFromOptions) {
   }
 
   return new t.Type<Decimal, string, unknown>(
-    options.name ?? "DecimalFromString",
+    name,
     is,
     (u, c) => {
       const text = readNumberText(u, c, regexp);

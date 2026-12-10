@@ -341,4 +341,18 @@ describe("number", () => {
       `cannot parse ${huge} to a finite number`,
     ]);
   });
+
+  test("number codecs take the name as the second argument or an option", () => {
+    expect(integerFrom().name).toBe("IntegerFromString");
+    expect(integerFrom({ name: "Option" }).name).toBe("Option");
+    expect(integerFrom(undefined, "Id").name).toBe("Id");
+    expect(integerFrom({ name: "Option" }, "Argument").name).toBe("Argument");
+
+    expect(floatFrom().name).toBe("FloatFromString");
+    expect(floatFrom({ regexp: /(\S+)/ }, "Price").name).toBe("Price");
+
+    expect(decimalFrom({ decimals: 2 }).name).toBe("DecimalFromString");
+    expect(decimalFrom({ decimals: 2, name: "Option" }).name).toBe("Option");
+    expect(decimalFrom({ decimals: 2 }, "Amount").name).toBe("Amount");
+  });
 });

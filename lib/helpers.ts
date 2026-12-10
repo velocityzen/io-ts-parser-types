@@ -110,3 +110,19 @@ export function captureGroupCount(regexp: RegExp): number {
   // eslint-disable-next-line @typescript-eslint/no-non-null-assertion -- the empty alternative always matches
   return match!.length - 1;
 }
+
+/**
+ * Trims strings, and lower-cases them too unless `caseSensitive`; any other
+ * value is returned as it is. booleanFrom and nullFrom compare inputs and
+ * options after this.
+ */
+export function normalizer(caseSensitive = true) {
+  return (u: unknown): unknown => {
+    if (typeof u !== "string") {
+      return u;
+    }
+
+    const trimmed = u.trim();
+    return caseSensitive ? trimmed : trimmed.toLowerCase();
+  };
+}

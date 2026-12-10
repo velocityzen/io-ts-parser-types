@@ -93,4 +93,12 @@ describe("boolean", () => {
     expect(codec.is(false)).toBe(true);
     expect(codec.is("Y")).toBe(false);
   });
+
+  test("options with neither a true nor a false value are refused", () => {
+    expect(() => booleanFrom({ strict: true } as never)).toThrow(
+      new TypeError(
+        "booleanFrom: options need a true value, a false value or both",
+      ),
+    );
+  });
 });
