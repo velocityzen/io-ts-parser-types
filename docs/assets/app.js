@@ -17,12 +17,16 @@
   function effectiveTheme() {
     var chosen = html.getAttribute("data-theme");
     if (chosen === "light" || chosen === "dark") return chosen;
-    return window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+    return window.matchMedia &&
+      window.matchMedia("(prefers-color-scheme: dark)").matches
+      ? "dark"
+      : "light";
   }
 
   var themeToggle = document.querySelector(".theme-toggle");
   function paintThemeToggle() {
-    if (themeToggle) themeToggle.innerHTML = effectiveTheme() === "dark" ? SUN : MOON;
+    if (themeToggle)
+      themeToggle.innerHTML = effectiveTheme() === "dark" ? SUN : MOON;
   }
   if (themeToggle) {
     paintThemeToggle();
@@ -52,54 +56,77 @@
     document.addEventListener("click", function (event) {
       if (!document.body.classList.contains("nav-open")) return;
       var target = event.target;
-      if (target.closest && !target.closest(".sidebar") && !target.closest(".menu-toggle")) setNav(false);
+      if (
+        target.closest &&
+        !target.closest(".sidebar") &&
+        !target.closest(".menu-toggle")
+      )
+        setNav(false);
     });
   }
 
   var current = document.querySelector('.module-list a[aria-current="page"]');
-  if (current && current.scrollIntoView) current.scrollIntoView({ block: "center" });
+  if (current && current.scrollIntoView)
+    current.scrollIntoView({ block: "center" });
 
   // --- copy buttons -------------------------------------------------------------
 
-  Array.prototype.forEach.call(document.querySelectorAll("pre.code"), function (pre) {
-    var button = document.createElement("button");
-    button.type = "button";
-    button.className = "copy-button";
-    button.textContent = "Copy";
-    button.addEventListener("click", function () {
-      var code = pre.querySelector("code");
-      var text = (code || pre).innerText;
-      var done = function () {
-        button.textContent = "Copied";
-        button.classList.add("copied");
-        setTimeout(function () {
-          button.textContent = "Copy";
-          button.classList.remove("copied");
-        }, 1500);
-      };
-      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done);
-    });
-    pre.appendChild(button);
-  });
+  Array.prototype.forEach.call(
+    document.querySelectorAll("pre.code"),
+    function (pre) {
+      var button = document.createElement("button");
+      button.type = "button";
+      button.className = "copy-button";
+      button.textContent = "Copy";
+      button.addEventListener("click", function () {
+        var code = pre.querySelector("code");
+        var text = (code || pre).innerText;
+        var done = function () {
+          button.textContent = "Copied";
+          button.classList.add("copied");
+          setTimeout(function () {
+            button.textContent = "Copy";
+            button.classList.remove("copied");
+          }, 1500);
+        };
+        if (navigator.clipboard && navigator.clipboard.writeText)
+          navigator.clipboard.writeText(text).then(done);
+      });
+      pre.appendChild(button);
+    },
+  );
 
   // --- scroll spy ---------------------------------------------------------------
 
   var tocLinks = {};
-  Array.prototype.forEach.call(document.querySelectorAll(".toc-nav a"), function (a) {
-    tocLinks[decodeURIComponent(a.getAttribute("href").slice(1))] = a;
-  });
-  var spied = document.querySelectorAll(".content .category > .decl, .content .category");
+  Array.prototype.forEach.call(
+    document.querySelectorAll(".toc-nav a"),
+    function (a) {
+      tocLinks[decodeURIComponent(a.getAttribute("href").slice(1))] = a;
+    },
+  );
+  var spied = document.querySelectorAll(
+    ".content .category > .decl, .content .category",
+  );
   if ("IntersectionObserver" in window && spied.length > 0) {
     var visible = {};
     var activate = function () {
       var best = null;
       Array.prototype.forEach.call(spied, function (el) {
-        if (visible[el.id] && tocLinks[el.id] && (!best || el.getBoundingClientRect().top < best.getBoundingClientRect().top)) {
+        if (
+          visible[el.id] &&
+          tocLinks[el.id] &&
+          (!best ||
+            el.getBoundingClientRect().top < best.getBoundingClientRect().top)
+        ) {
           if (el.classList.contains("decl") || !best) best = el;
         }
       });
       Object.keys(tocLinks).forEach(function (id) {
-        tocLinks[id].classList.toggle("active", best !== null && best.id === id);
+        tocLinks[id].classList.toggle(
+          "active",
+          best !== null && best.id === id,
+        );
       });
     };
     var observer = new IntersectionObserver(
@@ -130,7 +157,13 @@
 
   function escape(text) {
     return String(text).replace(/[&<>"']/g, function (ch) {
-      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch];
+      return {
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;",
+      }[ch];
     });
   }
 
@@ -139,8 +172,10 @@
     var last = name.slice(name.lastIndexOf(".") + 1);
     var s = 0;
     if (name === query || last === query) s = 100;
-    else if (name.indexOf(query) === 0 || last.indexOf(query) === 0) s = 80 - Math.min(20, name.length - query.length);
-    else if (name.indexOf(query) >= 0) s = 50 - Math.min(20, name.indexOf(query));
+    else if (name.indexOf(query) === 0 || last.indexOf(query) === 0)
+      s = 80 - Math.min(20, name.length - query.length);
+    else if (name.indexOf(query) >= 0)
+      s = 50 - Math.min(20, name.indexOf(query));
     else if (entry.m.toLowerCase().indexOf(query) >= 0) s = 20;
     else if (entry.d.toLowerCase().indexOf(query) >= 0) s = 10;
     else return 0;
@@ -152,14 +187,21 @@
   function mark(name, query) {
     var at = name.toLowerCase().indexOf(query);
     if (at < 0 || query === "") return escape(name);
-    return escape(name.slice(0, at)) + "<mark>" + escape(name.slice(at, at + query.length)) + "</mark>" + escape(name.slice(at + query.length));
+    return (
+      escape(name.slice(0, at)) +
+      "<mark>" +
+      escape(name.slice(at, at + query.length)) +
+      "</mark>" +
+      escape(name.slice(at + query.length))
+    );
   }
 
   function render() {
     var query = input.value.trim().toLowerCase();
     if (query === "") {
       results = [];
-      list.innerHTML = '<li class="search-empty">Type to search modules and declarations</li>';
+      list.innerHTML =
+        '<li class="search-empty">Type to search modules and declarations</li>';
       return;
     }
     results = entries
@@ -170,23 +212,48 @@
         return r.score > 0;
       })
       .sort(function (a, b) {
-        return b.score - a.score || a.entry.n.length - b.entry.n.length || (a.entry.n < b.entry.n ? -1 : 1);
+        return (
+          b.score - a.score ||
+          a.entry.n.length - b.entry.n.length ||
+          (a.entry.n < b.entry.n ? -1 : 1)
+        );
       })
       .slice(0, 50);
     selected = 0;
     if (results.length === 0) {
-      list.innerHTML = '<li class="search-empty">No results for “' + escape(input.value.trim()) + "”</li>";
+      list.innerHTML =
+        '<li class="search-empty">No results for “' +
+        escape(input.value.trim()) +
+        "”</li>";
       return;
     }
     list.innerHTML = results
       .map(function (r, i) {
         var e = r.entry;
         return (
-          '<li role="option" aria-selected="' + (i === selected) + '"' + (e.x ? ' class="search-result-deprecated"' : "") + ">" +
-          '<a href="' + escape(root + e.u) + '">' +
-          '<span class="search-result-name">' + mark(e.n, query) + ' <span class="kind kind-' + escape(e.k.replace(/ /g, "-")) + '">' + escape(e.k) + "</span></span>" +
-          '<span class="search-result-module">' + (e.k === "module" ? "" : escape(e.m)) + "</span>" +
-          (e.d ? '<span class="search-result-description">' + escape(e.d) + "</span>" : "") +
+          '<li role="option" aria-selected="' +
+          (i === selected) +
+          '"' +
+          (e.x ? ' class="search-result-deprecated"' : "") +
+          ">" +
+          '<a href="' +
+          escape(root + e.u) +
+          '">' +
+          '<span class="search-result-name">' +
+          mark(e.n, query) +
+          ' <span class="kind kind-' +
+          escape(e.k.replace(/ /g, "-")) +
+          '">' +
+          escape(e.k) +
+          "</span></span>" +
+          '<span class="search-result-module">' +
+          (e.k === "module" ? "" : escape(e.m)) +
+          "</span>" +
+          (e.d
+            ? '<span class="search-result-description">' +
+              escape(e.d) +
+              "</span>"
+            : "") +
           "</a></li>"
         );
       })
@@ -235,10 +302,15 @@
   });
 
   document.addEventListener("keydown", function (event) {
-    var typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement && document.activeElement.tagName);
+    var typing = /^(INPUT|TEXTAREA|SELECT)$/.test(
+      document.activeElement && document.activeElement.tagName,
+    );
     if (event.key === "Escape" && !search.hidden) {
       close();
-    } else if ((event.key === "/" && !typing) || (event.key.toLowerCase() === "k" && (event.metaKey || event.ctrlKey))) {
+    } else if (
+      (event.key === "/" && !typing) ||
+      (event.key.toLowerCase() === "k" && (event.metaKey || event.ctrlKey))
+    ) {
       event.preventDefault();
       open();
     }
