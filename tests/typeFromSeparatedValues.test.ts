@@ -208,4 +208,19 @@ describe("separated-values schema", () => {
     );
     expect(codec.encode({ a: undefined, b: null, c: "x" })).toBe(",,x");
   });
+
+  test("encode writes a value with the separator in it as it is", () => {
+    const codec = codecTypeFromSeparatedValues(
+      "|",
+      {
+        a: { position: 0, codec: t.string },
+        b: { position: 1, codec: t.string },
+      },
+      "Unescaped",
+    );
+    const encoded = codec.encode({ a: "x|y", b: "z" });
+    expect(encoded).toBe("x|y|z");
+    // nothing is escaped: the string decodes to other values
+    expect(decode(codec, encoded)).toEqual({ a: "x", b: "y" });
+  });
 });

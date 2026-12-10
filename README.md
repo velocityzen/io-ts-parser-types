@@ -75,6 +75,8 @@ expect(typeC.encode(result)).toEqual({
 expect(codecTypeC.encode(result)).toEqual(" 2   true");
 ```
 
+**What fits a slot.** `codecTypeFromString` writes each encoded value into its `[start, end]` slice, padded with spaces: numbers right-aligned, everything else left-aligned. A value longer than its slice is cut to fit, and io-ts `encode` can't fail, so nothing tells you: `{ a: 12 }` with `position: [0, 1]` encodes as `"1"`, which decodes as `1`. Make each slice as wide as the longest value it holds.
+
 ---
 
 ## typeFromSeparatedValues(separator, schema, name)
@@ -123,6 +125,8 @@ expect(typeC.encode(result)).toEqual({
 });
 expect(codecTypeC.encode(result)).toEqual("true|2");
 ```
+
+**Values must not contain the separator.** `codecTypeFromSeparatedValues` writes values as they are, with no quoting or escaping, and io-ts `encode` can't fail. A value that contains the separator splits into more columns: with `"|"`, `{ a: "x|y", b: "z" }` encodes as `"x|y|z"`, which decodes as `{ a: "x", b: "y" }`. A column no field uses is left empty.
 
 ---
 

@@ -206,4 +206,18 @@ describe("fixed-width schema", () => {
     );
     expect(codec.encode({ a: undefined, b: null, c: "x" })).toBe("    x");
   });
+
+  test("encode cuts a value longer than its slot", () => {
+    const codec = codecTypeFromString(
+      {
+        a: { position: [0, 1], codec: NumberFromString },
+        b: { position: [1, 4], codec: t.string },
+      },
+      "Narrow",
+    );
+    const encoded = codec.encode({ a: 12, b: "abcdef" });
+    expect(encoded).toBe("1abc");
+    // the cut is silent: the string decodes to other values
+    expect(decode(codec, encoded)).toEqual({ a: 1, b: "abc" });
+  });
 });
