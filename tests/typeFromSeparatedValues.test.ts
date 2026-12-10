@@ -237,6 +237,36 @@ describe("separated-values schema", () => {
     expect(decode(codec, "x,,,4")).toEqual({ a: "x", d: 4 });
   });
 
+  test("a column far out is built at once, and written or refused, never dropped", () => {
+    const schema = {
+      z: { position: 0, codec: t.string },
+      a: { position: 2 ** 32 - 2, codec: t.string },
+      b: { position: Number.MAX_SAFE_INTEGER, codec: t.string },
+    };
+    // with no separator, the columns between take no room
+    const joined = codecTypeFromSeparatedValues("", schema, "Far");
+    expect(joined.encode({ z: "Z", a: "A", b: "B" })).toBe("ZAB");
+    expect(joined.schema.b).toBe(Number.MAX_SAFE_INTEGER);
+
+    // with one, the line would be longer than a string can hold
+    const separated = codecTypeFromSeparatedValues(",", schema, "Far");
+    expect(() => separated.encode({ z: "Z", a: "A", b: "B" })).toThrow(
+      RangeError,
+    );
+
+    const million = codecTypeFromSeparatedValues(
+      ",",
+      {
+        a: { position: 0, codec: t.string },
+        b: { position: 1_000_000, codec: t.string },
+      },
+      "Million",
+    );
+    const line = million.encode({ a: "A", b: "B" });
+    expect(line).toBe(`A${",".repeat(1_000_000)}B`);
+    expect(decode(million, line)).toEqual({ a: "A", b: "B" });
+  });
+
   test("encode writes an undefined or null field as an empty column", () => {
     const codec = codecTypeFromSeparatedValues(
       ",",

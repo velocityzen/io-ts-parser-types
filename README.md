@@ -224,7 +224,7 @@ A position that isn't `[start, end]` with `0 <= start <= end`, or a field named 
 
 ### Separated values: `typeFromSeparatedValues` and `codecTypeFromSeparatedValues`
 
-`typeFromSeparatedValues(separator, schema, name)` splits a string by `separator`, a string or a regular expression, and decodes each field's column, counted from 0. A column past the last is `undefined`. Its encode returns the record of encoded fields. `codecTypeFromSeparatedValues(separator, schema, name)`, whose separator is a string, encodes back to the string, leaving the columns no field uses empty.
+`typeFromSeparatedValues(separator, schema, name)` splits a string by `separator`, a string or a regular expression, and decodes each field's column, counted from 0. A column past the last is `undefined`. Its encode returns the record of encoded fields. `codecTypeFromSeparatedValues(separator, schema, name)`, whose separator is a string, encodes back to the string, leaving the columns no field uses empty. Its encode throws a `RangeError` when a column is so far out that the line is longer than a JavaScript string can hold.
 
 ```ts
 import assert from "node:assert/strict";

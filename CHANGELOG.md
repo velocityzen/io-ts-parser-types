@@ -39,6 +39,7 @@ This release has breaking changes, listed first. The [upgrade guide](https://git
 - `floatFrom`'s `is` accepts the floats it decodes. It was `t.Int.is`, so `floatFrom().is(1.5)` was `false`, and a `floatFrom` codec in a `t.union` or a `matchPartial` case picked the wrong member.
 - `matchPartial`'s `is` checks the selected case's codec as well as `match`. It accepted values that decode never returns.
 - `matchPartial` encodes a line with a character outside the BMP, such as an emoji, in place. It overlaid the strings by code point, while positions count UTF-16 code units, so every field after such a character moved one place left and decoded back wrong.
+- `codecTypeFromSeparatedValues` keeps only the columns it writes. It built an array as long as the last column, so a column of 2³² − 2 took minutes to build or threw `RangeError: Invalid array length`, and a column from 2³² − 1 on, which an array can't index, was silently left out of encode. A line too long for a string now throws a `RangeError` on encode.
 - `MatchPartialC` types every case. It typed only the first 15, through 500 lines of conditional types keyed on a misspelt `lenght`.
 - The positional codecs' `props` are typed as the field codecs, as they are at runtime. They were typed as the schema entries, so `codec.props.x.position` type-checked and was `undefined`.
 - `typeFromRegexp` reports a failure inside its codec with the full path, such as `field/prop`. It used to start a new context.

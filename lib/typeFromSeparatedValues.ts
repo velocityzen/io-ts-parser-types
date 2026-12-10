@@ -178,7 +178,9 @@ export function typeFromSeparatedValues<P extends PropsFromSeparatedValues>(
  * A codec that splits a string by `separator` and decodes each field's
  * column, as `typeFromSeparatedValues` does, and encodes back to a string
  * with each encoded value in its column, joined by `separator`. A column no
- * field uses is empty, and so is a `null` or `undefined` value.
+ * field uses is empty, and so is a `null` or `undefined` value. Encode
+ * throws a `RangeError` when a column is so far out that the line is longer
+ * than a JavaScript string can hold.
  *
  * Values are written as they are, with no quoting or escaping, and since
  * io-ts encode can't fail, nothing reports a value that contains the
@@ -239,15 +241,26 @@ export function codecTypeFromSeparatedValues<
 
 function toStringWith(separator: string, columns: readonly Column[]) {
   // the field written in each column, in column order; the last field
-  // wins when two share a column
-  const byColumn: (string | undefined)[] = [];
+  // wins when two share a column. Only the columns written are kept: an
+  // array indexed by column would be as long as the last column, and
+  // can't hold one from 2^32 - 1
+  const byColumn = new Map<number, string>();
   for (const { name, position } of columns) {
-    byColumn[position] = name;
+    byColumn.set(position, name);
   }
-  const names = Array.from(byColumn);
+  const written = Array.from(byColumn, ([position, name]) => ({
+    position,
+    name,
+  })).sort((a, b) => a.position - b.position);
 
-  return (fields: Record<string, FieldValue>): string =>
-    names
-      .map((name) => (name === undefined ? "" : String(fields[name] ?? "")))
-      .join(separator);
+  return (fields: Record<string, FieldValue>): string => {
+    let line = "";
+    let column = 0;
+    for (const { position, name } of written) {
+      // the columns between are empty: one separator each
+      line += separator.repeat(position - column) + String(fields[name] ?? "");
+      column = position;
+    }
+    return line;
+  };
 }
