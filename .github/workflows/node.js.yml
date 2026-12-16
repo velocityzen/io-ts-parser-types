@@ -6,41 +6,37 @@ on:
   pull_request:
     branches: ["main"]
 
+# The jobs only read the repository; none of them needs a write token.
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
+  # When a change touches .github, zizmor audits the workflows first; every
+  # other job waits for it.
+  zizmor:
+    name: zizmor
+    uses: velocityzen/actions/.github/workflows/zizmor.yml@2c9692c9cc281d73291483a8af2f604a2e28e5f3 # v1.5.0
+
+  # velocityzen/actions' node-ci runs npm ci and the scripts on Node 22.x,
+  # 24.x and 26.x. See the supported Node.js release schedule at
+  # https://nodejs.org/en/about/releases/
   build:
-    runs-on: ubuntu-latest
-
-    strategy:
-      matrix:
-        node-version: [22.x, 24.x, 26.x]
-        # See supported Node.js release schedule at https://nodejs.org/en/about/releases/
-
-    steps:
-      - uses: actions/checkout@v7
-      - name: Use Node.js ${{ matrix.node-version }}
-        uses: actions/setup-node@v7
-        with:
-          node-version: ${{ matrix.node-version }}
-          cache: "npm"
-      - run: npm ci
-      - run: npm run compile
-      - run: npm run lint
-      - run: npm run format
-      - run: npm run build
-      - run: npm run check:package
-      - run: npm run docs
-      - run: npm run test:coverage
-
-  # the oldest fp-ts and io-ts the peer ranges admit
-  peer-floor:
-    runs-on: ubuntu-latest
-
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 22.x
-          cache: "npm"
-      - run: npm ci
-      - run: npm install --no-save fp-ts@2.16.0 io-ts@2.2.20
-      - run: npm run test:unit
+    name: Build
+    needs: zizmor
+    uses: velocityzen/actions/.github/workflows/node-ci.yml@2c9692c9cc281d73291483a8af2f604a2e28e5f3 # v1.5.0
+    with:
+      scripts: |
+        compile
+        lint
+        format
+        build
+        check:package
+        docs
+        test:coverage
+      # The oldest fp-ts and io-ts the peer ranges admit, on the oldest Node.
+      peer-floor: fp-ts@2.16.0 io-ts@2.2.20
+      peer-floor-scripts: test:unit
