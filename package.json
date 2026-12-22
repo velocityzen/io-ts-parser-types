@@ -85,7 +85,6 @@
     "fp-ts-docs": "^1.2.1",
     "io-ts": "^2.2.22",
     "io-ts-types": "^0.5.19",
-    "npm-run-all2": "^9.1.0",
     "prettier": "^3.10.2",
     "publint": "0.3.25",
     "release-it": "^21.2.0",
