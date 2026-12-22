@@ -20,6 +20,9 @@ export default defineConfig({
         test: {
           name: "unit",
           include: ["tests/*.test.ts"],
+          // CI measures coverage on a slow machine, which makes a test up to 4
+          // times as slow.
+          testTimeout: 30_000,
         },
       },
       {
