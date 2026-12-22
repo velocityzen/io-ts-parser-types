@@ -30,7 +30,7 @@
   "scripts": {
     "docs": "fp-ts-docs",
     "prebuild": "rimraf ./build",
-    "build": "rimraf build && run-p build:*",
+    "build": "rimraf build && npm run build:esm && npm run build:cjs",
     "bench": "npm run build && node scripts/bench.mjs",
     "bench:scaling": "npm run build && node scripts/bench-scaling.mjs",
     "postbuild": "node -e \"const fs = require('fs'); fs.writeFileSync('build/cjs/package.json', JSON.stringify({ type: 'commonjs' })); fs.writeFileSync('build/esm/package.json', JSON.stringify({ type: 'module' }))\"",
