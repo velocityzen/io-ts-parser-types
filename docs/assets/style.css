@@ -613,6 +613,27 @@ h1 {
   color: var(--danger);
 }
 
+.deprecation {
+  max-width: 80ch;
+  margin: 0 0 14px;
+  padding: 10px 14px;
+  border-left: 3px solid var(--danger);
+  background: var(--danger-soft);
+}
+
+.deprecation-title {
+  margin-bottom: 4px;
+  color: var(--danger);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.deprecation .prose > :last-child {
+  margin-bottom: 0;
+}
+
 .source {
   color: var(--text-faint);
   font-size: 12px;

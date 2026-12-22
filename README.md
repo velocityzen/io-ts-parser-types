@@ -356,7 +356,7 @@ On Node 26, a number codec decodes in 25 to 75 ns, about what `Number` and a reg
 
 Time grows in proportion to the input: the length of a number, the width of a line and the number of fields. The number grammar can't backtrack, so a long near miss fails as fast as it is read. The separated-values decoders split a line only as far as the last column they read, so a wide line costs no more than a narrow one.
 
-`npm run bench` times decode, encode and `is` for every codec; `npm run bench:scaling` checks that time grows no faster than the input, and fails when it does.
+`npm run bench` times decode, encode and `is` for every codec; `npm run bench:scaling` checks that time grows no faster than the input, and `npm run bench:memory` that a call leaves nothing on the heap. Both fail when it does.
 
 ## API reference
 

@@ -17,11 +17,11 @@ jobs:
   # workflow first; the other jobs wait for it.
   zizmor:
     name: zizmor
-    uses: velocityzen/actions/.github/workflows/zizmor.yml@2c9692c9cc281d73291483a8af2f604a2e28e5f3 # v1.5.0
+    uses: velocityzen/actions/.github/workflows/zizmor.yml@f3e5b6867b677f62b7d0929caa4a579cdae207e9 # v1.5.1
 
   # velocityzen/actions' node-nightly sets PROPERTY_TESTS=nightly, which
   # tests/properties/setup.ts reads, and runs the scripts on Node 24.x.
   properties:
     name: Properties
     needs: zizmor
-    uses: velocityzen/actions/.github/workflows/node-nightly.yml@2c9692c9cc281d73291483a8af2f604a2e28e5f3 # v1.5.0
+    uses: velocityzen/actions/.github/workflows/node-nightly.yml@f3e5b6867b677f62b7d0929caa4a579cdae207e9 # v1.5.1

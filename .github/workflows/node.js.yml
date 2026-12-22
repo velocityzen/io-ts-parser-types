@@ -19,24 +19,32 @@ jobs:
   # other job waits for it.
   zizmor:
     name: zizmor
-    uses: velocityzen/actions/.github/workflows/zizmor.yml@2c9692c9cc281d73291483a8af2f604a2e28e5f3 # v1.5.0
+    uses: velocityzen/actions/.github/workflows/zizmor.yml@f3e5b6867b677f62b7d0929caa4a579cdae207e9 # v1.5.1
 
   # velocityzen/actions' node-ci runs npm ci and the scripts on Node 22.x,
   # 24.x and 26.x. See the supported Node.js release schedule at
   # https://nodejs.org/en/about/releases/
+  #
+  # The scripts are the same in every fp-ts and io-ts package. docs must
+  # leave the committed site, which GitHub Pages serves, as it is.
+  # test:coverage runs the unit and property tests, and fails below the
+  # thresholds in vitest.config.ts. bench:memory fails if something stays on
+  # the heap that the package is done with.
   build:
     name: Build
     needs: zizmor
-    uses: velocityzen/actions/.github/workflows/node-ci.yml@2c9692c9cc281d73291483a8af2f604a2e28e5f3 # v1.5.0
+    uses: velocityzen/actions/.github/workflows/node-ci.yml@f3e5b6867b677f62b7d0929caa4a579cdae207e9 # v1.5.1
     with:
       scripts: |
         compile
-        lint
         format
+        lint
         build
         check:package
         docs
         test:coverage
-      # The oldest fp-ts and io-ts the peer ranges admit, on the oldest Node.
+        bench:memory
+      unchanged-paths: docs
+      # The oldest peer dependencies the ranges admit, on the oldest Node.
       peer-floor: fp-ts@2.16.0 io-ts@2.2.20
       peer-floor-scripts: test:unit
